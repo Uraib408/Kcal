@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calorie budget</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" href="apple-touch-icon.png" type="image/png">
+<meta name="apple-mobile-web-app-title" content="Kcal Budget">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef2ef;--card:#ffffff;--ink:#14211c;--mute:#5b6b64;--line:#d5dfd9;
+  --accent:#0f766e;--accent-soft:#cfe9e4;--seg2:#5aa59c;--over:#b42318;--flex:#a8650c;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1714;--card:#18231f;--ink:#e6eeea;--mute:#93a69d;--line:#2b3a34;
+    --accent:#4fc3b4;--accent-soft:#1f3b36;--seg2:#2f8a7e;--over:#ff8a7a;--flex:#f0b255;color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1714;--card:#18231f;--ink:#e6eeea;--mute:#93a69d;--line:#2b3a34;
+  --accent:#4fc3b4;--accent-soft:#1f3b36;--seg2:#2f8a7e;--over:#ff8a7a;--flex:#f0b255;color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.45}
+main{max-width:520px;margin:0 auto;padding:14px 14px 40px}
+h2{font-size:15px;font-weight:600;margin:0 0 8px;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.nav button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px}
+.nav .date{font-weight:800;font-size:20px;text-align:center;flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.seg button{flex:1;padding:10px;border:0;background:transparent;color:var(--mute);font:inherit;font-weight:600}
+.seg button.on{background:var(--accent);color:#fff}
+.seg button.on.flexon{background:var(--flex)}
+.left{font-size:44px;font-weight:800;line-height:1;letter-spacing:-0.02em}
+.left small{font-size:16px;font-weight:600;color:var(--mute);margin-left:6px;letter-spacing:0}
+.left.over{color:var(--over)}
+.bar{display:flex;height:16px;border-radius:8px;background:var(--accent-soft);overflow:hidden;margin:12px 0 6px;gap:2px}
+.bar i{display:block;background:var(--accent)}
+.bar i:nth-child(even){background:var(--seg2)}
+.bar.over{outline:2px solid var(--over)}
+.meta{display:flex;justify-content:space-between;color:var(--mute);font-size:14px}
+.pbar{height:8px;border-radius:4px;background:var(--accent-soft);overflow:hidden;margin:6px 0}
+.pbar b{display:block;height:100%;background:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:9px 12px;font:inherit;font-size:14px}
+.chips button span{color:var(--mute);margin-left:4px}
+.chips button:active{background:var(--accent-soft)}
+.row{display:flex;gap:8px;margin-top:10px}
+input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+.row input{flex:1}
+.row input.n{max-width:84px}
+.btn{border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-weight:600;padding:10px 16px}
+.btn.ghost{background:transparent;color:var(--over);border:1px solid var(--line)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
+li:last-child{border-bottom:0}
+li .nm{flex:1}
+li .kc{color:var(--mute);font-size:14px;white-space:nowrap}
+li button{border:0;background:transparent;color:var(--mute);font-size:20px;width:36px;height:36px}
+.empty{color:var(--mute);font-size:14px;margin:0}
+.wk{display:grid;grid-template-columns:34px 1fr 62px;align-items:center;gap:8px;padding:5px 0;font-size:14px}
+.wk .tr{height:10px;border-radius:5px;background:var(--accent-soft);overflow:hidden}
+.wk .tr b{display:block;height:100%;background:var(--accent)}
+.wk.sel .d{font-weight:800}
+.wk.ov .tr b{background:var(--over)}
+.wk .v{text-align:right;color:var(--mute)}
+.wk button{all:unset;cursor:pointer}
+details summary{font-weight:600;color:var(--mute);cursor:pointer}
+.set{display:grid;grid-template-columns:1fr 90px;gap:8px;align-items:center;margin-top:10px}
+.tip{color:var(--mute);font-size:13px;margin:10px 2px 0}
+</style>
+</head>
+<body>
+<main>
+  <div class="nav">
+    <button id="prev" aria-label="Previous day">‹</button>
+    <div class="date" id="date"></div>
+    <button id="next" aria-label="Next day">›</button>
+  </div>
+
+  <div class="seg" id="type">
+    <button id="tNormal">Normal day</button>
+    <button id="tFlex">Flex day</button>
+  </div>
+
+  <section class="card">
+    <div class="left" id="left"></div>
+    <div class="bar" id="bar"></div>
+    <div class="meta"><span id="used"></span><span id="target"></span></div>
+    <div style="margin-top:14px">
+      <div class="meta"><span>Protein</span><span id="ptxt"></span></div>
+      <div class="pbar"><b id="pfill"></b></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Tap to add what you ate</h2>
+    <div class="chips" id="chips"></div>
+    <div class="row">
+      <input id="cn" placeholder="Other food" aria-label="Food name">
+      <input id="ck" class="n" type="number" inputmode="numeric" placeholder="kcal" aria-label="Calories">
+      <input id="cp" class="n" type="number" inputmode="numeric" placeholder="g prot" aria-label="Protein grams">
+    </div>
+    <div class="row"><button class="btn" id="add" style="flex:1">Add food</button></div>
+  </section>
+
+  <section class="card">
+    <h2>Eaten this day</h2>
+    <ul id="list"></ul>
+  </section>
+
+  <section class="card">
+    <h2>This week</h2>
+    <div class="meta"><span id="wused"></span><span id="wleft"></span></div>
+    <div id="wavg" class="tip" style="margin:6px 0 8px"></div>
+    <div id="week"></div>
+    <p class="tip">Night shift? Meals after midnight belong to the day you woke up. Judge your weight by the weekly average, not one morning.</p>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>Budget settings</summary>
+      <div class="set"><label for="sN">Normal day (kcal)</label><input id="sN" type="number" inputmode="numeric"></div>
+      <div class="set"><label for="sF">Flex day (kcal)</label><input id="sF" type="number" inputmode="numeric"></div>
+      <div class="set"><label for="sW">Weekly budget (kcal)</label><input id="sW" type="number" inputmode="numeric"></div>
+      <div class="set"><label for="sP">Protein goal (g)</label><input id="sP" type="number" inputmode="numeric"></div>
+      <div class="row"><button class="btn ghost" id="clr">Clear this day</button></div>
+    </details>
+  </section>
+</main>
+
+<script>
+var KEY = 'kcal-budget-v1';
+var FOODS = [
+  ['Roti',110,3],['Roti, half',55,2],['Boiled rice, half plate',220,4],['Salan, small',80,4],['Egg',70,6],['Whey + 250 ml milk',330,32],
+  ['Chicken dinner, 250 g',450,55],['Yogurt 200 g + sugar',175,7],['Plain yogurt 200 g',125,7],
+  ['Powdered-milk tea',80,2],['Milk tea + 1 tbsp sugar',130,3],['Sugar, 1 tbsp',48,0],['Salad',30,1],
+  ['Keema naan, quarter',200,8],['Mutton in ghee, 200 g',550,45],['Pina colada',400,2],['Whey scoop, water',120,24],['Boiled chana, cup',270,15],['Banana',105,1]
+];
+function def(){ return {settings:{normal:1900,flex:2600,protein:150,week:14000},days:{}}; }
+var S;
+function load(){
+  try{ var r = localStorage.getItem(KEY); if(r){ var o = JSON.parse(r); var d = def(); d.settings = Object.assign(d.settings, o.settings||{}); d.days = o.days||{}; d.updated = o.updated||0; return d; } }catch(e){}
+  return def();
+}
+function save(){
+  S.updated = Date.now();
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+}
+S = load();
+
+var cur = new Date();
+function pad(n){ return n<10 ? '0'+n : ''+n; }
+function key(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function getDay(k){ return S.days[k] || {flex:false,items:[]}; }
+function ensure(k){ if(!S.days[k]) S.days[k] = {flex:false,items:[]}; return S.days[k]; }
+function sum(day, f){ return day.items.reduce(function(a,i){ return a + (Number(i[f])||0); }, 0); }
+function fmt(n){ return Math.round(n).toLocaleString('en-US'); }
+function $(id){ return document.getElementById(id); }
+function target(day){ return day.flex ? S.settings.flex : S.settings.normal; }
+
+function render(){
+  var k = key(cur), day = getDay(k), tgt = target(day);
+  var kcal = sum(day,'k'), prot = sum(day,'p');
+  $('date').textContent = cur.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+  $('tNormal').className = day.flex ? '' : 'on';
+  $('tFlex').className = day.flex ? 'on flexon' : '';
+
+  var left = tgt - kcal, over = left < 0;
+  $('left').className = 'left' + (over ? ' over' : '');
+  $('left').innerHTML = fmt(Math.abs(left)) + '<small>' + (over ? 'kcal over' : 'kcal left') + '</small>';
+  var segs = '';
+  day.items.forEach(function(i){ segs += '<i style="width:' + Math.min(100, (i.k/Math.max(tgt,kcal))*100) + '%"></i>'; });
+  $('bar').className = 'bar' + (over ? ' over' : '');
+  $('bar').innerHTML = segs;
+  $('used').textContent = fmt(kcal) + ' eaten';
+  $('target').textContent = 'budget ' + fmt(tgt);
+  $('ptxt').textContent = fmt(prot) + ' / ' + fmt(S.settings.protein) + ' g';
+  $('pfill').style.width = Math.min(100, prot/Math.max(1,S.settings.protein)*100) + '%';
+
+  var html = '';
+  day.items.forEach(function(i, idx){
+    html += '<li><span class="nm">' + esc(i.n) + '</span><span class="kc">' + fmt(i.k) + ' kcal · ' + fmt(i.p) + ' g</span><button data-rm="' + idx + '" aria-label="Remove">×</button></li>';
+  });
+  $('list').innerHTML = html || '<p class="empty">Nothing logged yet. Tap a food above.</p>';
+
+  // week (Monday to Sunday)
+  var mon = new Date(cur); mon.setDate(mon.getDate() - ((mon.getDay()+6)%7));
+  var used = 0, rows = '';
+  for(var d=0; d<7; d++){
+    var dt = new Date(mon); dt.setDate(mon.getDate()+d);
+    var dk = key(dt), dd = getDay(dk), t = sum(dd,'k'), tg = target(dd);
+    used += t;
+    rows += '<div class="wk' + (dk===k ? ' sel' : '') + (t>tg ? ' ov' : '') + '"><button class="d" data-day="' + dk + '">' +
+      dt.toLocaleDateString('en-GB',{weekday:'short'}) + '</button><div class="tr"><b style="width:' + Math.min(100, t/tg*100) + '%"></b></div><span class="v">' + fmt(t) + '</span></div>';
+  }
+  $('week').innerHTML = rows;
+  var wl = S.settings.week - used;
+  $('wused').textContent = fmt(used) + ' of ' + fmt(S.settings.week) + ' used';
+  $('wleft').textContent = fmt(Math.abs(wl)) + (wl<0 ? ' over' : ' left');
+
+  var now = new Date(), nm = new Date(now); nm.setDate(now.getDate() - ((now.getDay()+6)%7));
+  var daysLeft;
+  if(key(nm) === key(mon)) daysLeft = 7 - ((now.getDay()+6)%7);
+  else daysLeft = mon > now ? 7 : 0;
+  $('wavg').textContent = (daysLeft>0 && wl>0)
+    ? 'About ' + fmt(wl/daysLeft) + ' kcal a day left for the remaining ' + daysLeft + (daysLeft===1 ? ' day.' : ' days.')
+    : (wl<0 ? 'You are over the weekly budget. Trim the next few days a little, no crash dieting.' : '');
+
+  $('sN').value = S.settings.normal; $('sF').value = S.settings.flex;
+  $('sW').value = S.settings.week; $('sP').value = S.settings.protein;
+}
+
+function addItem(n,k,p){
+  var day = ensure(key(cur));
+  day.items.push({n:n,k:Number(k)||0,p:Number(p)||0});
+  save(); render();
+}
+
+(function init(){
+  var c = '';
+  FOODS.forEach(function(f,i){ c += '<button data-f="' + i + '">' + esc(f[0]) + '<span>' + f[1] + '</span></button>'; });
+  $('chips').innerHTML = c;
+  $('chips').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    var f = FOODS[Number(b.getAttribute('data-f'))]; addItem(f[0], f[1], f[2]);
+  });
+  $('add').addEventListener('click', function(){
+    var n = $('cn').value.trim() || 'Other food', k = $('ck').value;
+    if(!k){ $('ck').focus(); return; }
+    addItem(n, k, $('cp').value);
+    $('cn').value = ''; $('ck').value = ''; $('cp').value = '';
+  });
+  $('list').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    var day = ensure(key(cur)); day.items.splice(Number(b.getAttribute('data-rm')),1); save(); render();
+  });
+  $('week').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    var p = b.getAttribute('data-day').split('-'); cur = new Date(+p[0], +p[1]-1, +p[2]); render();
+  });
+  $('prev').addEventListener('click', function(){ cur.setDate(cur.getDate()-1); render(); });
+  $('next').addEventListener('click', function(){ cur.setDate(cur.getDate()+1); render(); });
+  $('tNormal').addEventListener('click', function(){ ensure(key(cur)).flex = false; save(); render(); });
+  $('tFlex').addEventListener('click', function(){ ensure(key(cur)).flex = true; save(); render(); });
+  $('clr').addEventListener('click', function(){ ensure(key(cur)).items = []; save(); render(); });
+  [['sN','normal'],['sF','flex'],['sW','week'],['sP','protein']].forEach(function(m){
+    $(m[0]).addEventListener('change', function(){
+      var v = Number($(m[0]).value); if(v>0){ S.settings[m[1]] = v; save(); render(); }
+    });
+  });
+  render();
+})();
+</script>
+</body>
+</html>
