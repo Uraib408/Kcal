@@ -78,10 +78,19 @@ li button{border:0;background:transparent;color:var(--mute);font-size:20px;width
 details summary{font-weight:600;color:var(--mute);cursor:pointer}
 .set{display:grid;grid-template-columns:1fr 90px;gap:8px;align-items:center;margin-top:10px}
 .tip{color:var(--mute);font-size:13px;margin:10px 2px 0}
+[hidden]{display:none!important}
+.wk2{grid-template-columns:52px 1fr 96px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.st span{display:block;color:var(--mute);font-size:13px}
+.st b{font-size:20px}
+.btn.ghost2{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.done{background:var(--accent);color:#fff;border:1px solid var(--accent)}
 </style>
 </head>
 <body>
 <main>
+  <div class="seg" id="tabs"><button id="tabT" class="on">Today</button><button id="tabR">Report</button></div>
+  <div id="vToday">
   <div class="nav">
     <button id="prev" aria-label="Previous day">‹</button>
     <div class="date" id="date"></div>
@@ -101,6 +110,11 @@ details summary{font-weight:600;color:var(--mute);cursor:pointer}
       <div class="meta"><span>Protein</span><span id="ptxt"></span></div>
       <div class="pbar"><b id="pfill"></b></div>
     </div>
+  </section>
+
+  <section class="card">
+    <h2>Daily check-in: workout and morning weight (kg)</h2>
+    <div class="row"><button class="btn ghost2" id="gym" style="flex:1"></button><input id="wt" class="n" type="number" step="0.1" inputmode="decimal" placeholder="kg" aria-label="Morning weight in kg"></div>
   </section>
 
   <section class="card">
@@ -137,6 +151,17 @@ details summary{font-weight:600;color:var(--mute);cursor:pointer}
       <div class="row"><button class="btn ghost" id="clr">Clear this day</button></div>
     </details>
   </section>
+  </div>
+  <div id="vReport" hidden>
+    <div class="seg"><button id="rW" class="on">Week</button><button id="rM">Month</button></div>
+    <div class="nav">
+      <button id="rP" aria-label="Previous period">‹</button>
+      <div class="date" id="rT" style="font-size:18px"></div>
+      <button id="rN" aria-label="Next period">›</button>
+    </div>
+    <section class="card" id="rStats"></section>
+    <section class="card"><h2>Day by day (calories · protein)</h2><div id="rDays"></div></section>
+  </div>
 </main>
 
 <script>
@@ -218,6 +243,7 @@ function render(){
     ? 'About ' + fmt(wl/daysLeft) + ' kcal a day left for the remaining ' + daysLeft + (daysLeft===1 ? ' day.' : ' days.')
     : (wl<0 ? 'You are over the weekly budget. Trim the next few days a little, no crash dieting.' : '');
 
+  renderCheck(); if(view === 'report') renderReport();
   $('sN').value = S.settings.normal; $('sF').value = S.settings.flex;
   $('sW').value = S.settings.week; $('sP').value = S.settings.protein;
 }
@@ -226,6 +252,60 @@ function addItem(n,k,p){
   var day = ensure(key(cur));
   day.items.push({n:n,k:Number(k)||0,p:Number(p)||0});
   save(); render();
+}
+
+var view = 'today', rMode = 'week', rOff = 0;
+function rangeDays(off){
+  var n = new Date(), out = [], i, d;
+  if(rMode === 'week'){
+    d = new Date(n); d.setDate(d.getDate() - ((d.getDay()+6)%7) + off*7);
+    for(i=0;i<7;i++) out.push(new Date(d.getFullYear(), d.getMonth(), d.getDate()+i));
+  } else {
+    var y = n.getFullYear(), m = n.getMonth()+off, cnt = new Date(y, m+1, 0).getDate();
+    for(i=1;i<=cnt;i++) out.push(new Date(y, m, i));
+  }
+  return out;
+}
+function avgW(days){
+  var w = days.map(function(d){ return getDay(key(d)).w; }).filter(function(x){ return x>0; });
+  return w.length ? w.reduce(function(a,b){ return a+b; },0)/w.length : null;
+}
+function renderCheck(){
+  var day = getDay(key(cur));
+  $('gym').className = 'btn ' + (day.gym ? 'done' : 'ghost2');
+  $('gym').textContent = day.gym ? 'Worked out ✓' : 'Worked out today?';
+  $('wt').value = day.w || '';
+}
+function renderReport(){
+  var days = rangeDays(rOff), prev = rangeDays(rOff-1);
+  $('rW').className = rMode==='week' ? 'on' : ''; $('rM').className = rMode==='month' ? 'on' : '';
+  var f = days[0], l = days[days.length-1], o = {day:'numeric',month:'short'};
+  $('rT').textContent = rMode==='week' ? f.toLocaleDateString('en-GB',o)+' – '+l.toLocaleDateString('en-GB',o) : f.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+  var logged=0, kc=0, pr=0, over=0, pg=0, gym=0, rows='';
+  days.forEach(function(dt){
+    var dd = getDay(key(dt)), k = sum(dd,'k'), p = sum(dd,'p'), tg = target(dd), has = dd.items.length>0;
+    if(has){ logged++; kc+=k; pr+=p; if(k>tg) over++; if(p>=S.settings.protein) pg++; }
+    if(dd.gym) gym++;
+    rows += '<div class="wk wk2'+(has && k>tg ? ' ov' : '')+'"><span class="d">'+(rMode==='week' ? dt.toLocaleDateString('en-GB',{weekday:'short'}) : dt.getDate())+(dd.gym ? ' ✓' : '')+'</span><div class="tr"><b style="width:'+(has ? Math.min(100,k/tg*100) : 0)+'%"></b></div><span class="v">'+(has ? fmt(k)+' · '+fmt(p)+'g' : '–')+'</span></div>';
+  });
+  var nd = days.length, budget = S.settings.week/7*nd, goalG = Math.round(5*nd/7);
+  var w = avgW(days), pw = avgW(prev), wtxt = 'No entries';
+  if(w){ wtxt = w.toFixed(1)+' kg' + (pw ? ' ('+(w-pw>=0 ? '+' : '−')+Math.abs(w-pw).toFixed(1)+' vs last)' : ''); }
+  function box(t,v){ return '<div class="st"><span>'+t+'</span><b>'+v+'</b></div>'; }
+  $('rStats').innerHTML = '<div class="grid">'+
+    box('Avg calories / day', logged ? fmt(kc/logged) : '–')+
+    box('Avg protein / day', logged ? fmt(pr/logged)+' g' : '–')+
+    box('Workouts', gym+' of '+goalG)+
+    box('Avg weight', wtxt)+
+    box('Days over budget', over+' of '+logged)+
+    box('Days at protein goal', pg+' of '+logged)+'</div>'+
+    '<p class="tip">Eaten '+fmt(kc)+' of '+fmt(budget)+' budget. Averages count only the days you logged food. Workout goal is 5 per week.</p>';
+  $('rDays').innerHTML = rows;
+}
+function setView(v){
+  view = v; $('vToday').hidden = v!=='today'; $('vReport').hidden = v!=='report';
+  $('tabT').className = v==='today' ? 'on' : ''; $('tabR').className = v==='report' ? 'on' : '';
+  render();
 }
 
 (function init(){
@@ -260,6 +340,18 @@ function addItem(n,k,p){
       var v = Number($(m[0]).value); if(v>0){ S.settings[m[1]] = v; save(); render(); }
     });
   });
+  $('gym').addEventListener('click', function(){ var d = ensure(key(cur)); d.gym = !d.gym; save(); render(); });
+  $('wt').addEventListener('change', function(){
+    var d = ensure(key(cur)), v = parseFloat($('wt').value);
+    if(v>0 && v<400) d.w = Math.round(v*10)/10; else delete d.w;
+    save(); render();
+  });
+  $('tabT').addEventListener('click', function(){ setView('today'); });
+  $('tabR').addEventListener('click', function(){ setView('report'); });
+  $('rW').addEventListener('click', function(){ rMode='week'; rOff=0; render(); });
+  $('rM').addEventListener('click', function(){ rMode='month'; rOff=0; render(); });
+  $('rP').addEventListener('click', function(){ rOff--; render(); });
+  $('rN').addEventListener('click', function(){ rOff++; render(); });
   render();
 })();
 </script>
