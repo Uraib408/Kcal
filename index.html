@@ -85,12 +85,20 @@ details summary{font-weight:600;color:var(--mute);cursor:pointer}
 .st b{font-size:20px}
 .btn.ghost2{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .btn.done{background:var(--accent);color:#fff;border:1px solid var(--accent)}
+.ob{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:20;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px 40px}
+.obi{max-width:520px;margin:0 auto}
+.obi h1{font-size:26px;margin:0 0 6px}
+.chips button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.chips button.on span{color:#fff}
+.chips button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+li input[type=checkbox]{width:20px;height:20px;flex:none}
 </style>
 </head>
 <body>
 <main>
   <div class="seg" id="tabs"><button id="tabT" class="on">Today</button><button id="tabR">Report</button></div>
   <div id="vToday">
+  <div class="tip" id="hi" style="margin:-4px 2px 8px"></div>
   <div class="nav">
     <button id="prev" aria-label="Previous day">‹</button>
     <div class="date" id="date"></div>
@@ -120,6 +128,7 @@ details summary{font-weight:600;color:var(--mute);cursor:pointer}
   <section class="card">
     <h2>Tap to add what you ate</h2>
     <div class="chips" id="chips"></div>
+    <p class="tip">Tap to add. Press and hold a button to remove it from your list.</p>
     <div class="row">
       <input id="cn" placeholder="Other food" aria-label="Food name">
       <input id="ck" class="n" type="number" inputmode="numeric" placeholder="kcal" aria-label="Calories">
@@ -129,8 +138,28 @@ details summary{font-weight:600;color:var(--mute);cursor:pointer}
   </section>
 
   <section class="card">
+    <h2>Calculate a food (about 110 Pakistani foods)</h2>
+    <input id="fq" placeholder="Search, e.g. biryani, samosa, karahi" style="width:100%" aria-label="Search foods">
+    <div class="chips" id="fres" style="margin-top:8px"></div>
+    <div id="fsel" hidden style="margin-top:12px">
+      <div id="finfo"></div>
+      <div class="chips" id="fmult" style="margin-top:8px"></div>
+      <div class="row"><input id="fg" class="n" type="number" inputmode="numeric" placeholder="or grams" style="max-width:120px" aria-label="Amount in grams"><button class="btn" id="fadd" style="flex:1">Add to today</button></div>
+      <div id="fout" style="font-weight:800;font-size:19px;margin-top:10px"></div>
+    </div>
+    <p class="tip">These are rough estimates for typical home and restaurant cooking. Oil, ghee and portion size change the numbers a lot. For a closer estimate of your own recipe, ask Claude at claude.ai.</p>
+  </section>
+
+  <section class="card">
     <h2>Eaten this day</h2>
     <ul id="list"></ul>
+    <div class="row"><button class="btn ghost2" id="mSave" style="flex:1">Save ticked as meal</button><button class="btn ghost2" id="yCopy" style="flex:1">Copy day before</button></div>
+    <p class="tip" id="msg"></p>
+  </section>
+
+  <section class="card">
+    <h2>Saved meals</h2>
+    <ul id="mList"></ul>
   </section>
 
   <section class="card">
@@ -148,7 +177,13 @@ details summary{font-weight:600;color:var(--mute);cursor:pointer}
       <div class="set"><label for="sF">Flex day (kcal)</label><input id="sF" type="number" inputmode="numeric"></div>
       <div class="set"><label for="sW">Weekly budget (kcal)</label><input id="sW" type="number" inputmode="numeric"></div>
       <div class="set"><label for="sP">Protein goal (g)</label><input id="sP" type="number" inputmode="numeric"></div>
+      <p class="tip">Your logs live only on this phone. Save a backup now and then.</p>
+      <div class="row"><button class="btn ghost2" id="bSave" style="flex:1">Save backup</button><button class="btn ghost2" id="bLoad" style="flex:1">Restore backup</button></div>
+      <input id="bFile" type="file" accept=".json,application/json,text/plain" hidden>
+      <div class="row"><button class="btn ghost2" id="instHelp">How to install on my phone</button></div>
+      <div class="row"><button class="btn ghost2" id="redo">Redo profile and foods setup</button></div>
       <div class="row"><button class="btn ghost" id="clr">Clear this day</button></div>
+      <div class="row"><button class="btn ghost" id="wipe">Reset all data and start over</button></div>
     </details>
   </section>
   </div>
@@ -160,10 +195,14 @@ details summary{font-weight:600;color:var(--mute);cursor:pointer}
       <button id="rN" aria-label="Next period">›</button>
     </div>
     <section class="card" id="rStats"></section>
+    <section class="card"><h2>Weight</h2><div id="rChart"></div></section>
     <section class="card"><h2>Day by day (calories · protein)</h2><div id="rDays"></div></section>
+    <div class="row"><button class="btn" id="rShare" style="flex:1">Share summary on WhatsApp</button></div>
   </div>
 </main>
 
+<div id="ob" class="ob" hidden><div class="obi" id="obBody"></div></div>
+<div id="inst" class="ob" hidden style="z-index:30"><div class="obi" id="instBody"></div></div>
 <script>
 var KEY = 'kcal-budget-v1';
 var FOODS = [
@@ -181,7 +220,7 @@ var FOODS = [
 function def(){ return {settings:{normal:1900,flex:2600,protein:150,week:14000},days:{}}; }
 var S;
 function load(){
-  try{ var r = localStorage.getItem(KEY); if(r){ var o = JSON.parse(r); var d = def(); d.settings = Object.assign(d.settings, o.settings||{}); d.days = o.days||{}; d.updated = o.updated||0; return d; } }catch(e){}
+  try{ var r = localStorage.getItem(KEY); if(r){ var o = JSON.parse(r); var d = def(); d.settings = Object.assign(d.settings, o.settings||{}); d.days = o.days||{}; d.updated = o.updated||0; d.profile = o.profile; d.foods = o.foods; d.meals = o.meals; return d; } }catch(e){}
   return def();
 }
 function save(){
@@ -222,7 +261,7 @@ function render(){
 
   var html = '';
   day.items.forEach(function(i, idx){
-    html += '<li><span class="nm">' + esc(i.n) + '</span><span class="kc">' + fmt(i.k) + ' kcal · ' + fmt(i.p) + ' g</span><button data-rm="' + idx + '" aria-label="Remove">×</button></li>';
+    html += '<li><input type="checkbox" data-sel="' + idx + '"' + (selIdx[idx] ? ' checked' : '') + ' aria-label="Select"><span class="nm">' + esc(i.n) + '</span><span class="kc">' + fmt(i.k) + ' kcal · ' + fmt(i.p) + ' g</span><button data-rm="' + idx + '" aria-label="Remove">×</button></li>';
   });
   $('list').innerHTML = html || '<p class="empty">Nothing logged yet. Tap a food above.</p>';
 
@@ -249,7 +288,8 @@ function render(){
     ? 'About ' + fmt(wl/daysLeft) + ' kcal a day left for the remaining ' + daysLeft + (daysLeft===1 ? ' day.' : ' days.')
     : (wl<0 ? 'You are over the weekly budget. Trim the next few days a little, no crash dieting.' : '');
 
-  renderCheck(); if(view === 'report') renderReport();
+  $('hi').textContent = (S.profile && S.profile.name) ? 'Hi, ' + S.profile.name : '';
+  renderMeals(); renderCheck(); if(view === 'report') renderReport();
   $('sN').value = S.settings.normal; $('sF').value = S.settings.flex;
   $('sW').value = S.settings.week; $('sP').value = S.settings.protein;
 }
@@ -306,6 +346,8 @@ function renderReport(){
     box('Days over budget', over+' of '+logged)+
     box('Days at protein goal', pg+' of '+logged)+'</div>'+
     '<p class="tip">Eaten '+fmt(kc)+' of '+fmt(budget)+' budget. Averages count only the days you logged food. Workout goal is 5 per week.</p>';
+  $('rChart').innerHTML = chartSvg(days);
+  shareText = 'Kcal Budget · ' + $('rT').textContent + '\n' + (logged ? 'Average: ' + fmt(kc/logged) + ' kcal and ' + fmt(pr/logged) + ' g protein a day\n' : '') + 'Workouts: ' + gym + ' of ' + goalG + '\nWeight: ' + wtxt + '\nDays over budget: ' + over + ' of ' + logged;
   $('rDays').innerHTML = rows;
 }
 function setView(v){
@@ -314,13 +356,336 @@ function setView(v){
   render();
 }
 
-(function init(){
+var LIB = [['Roti, 1',110,3],['Paratha, plain, 1',260,5],['Naan, plain, 1',260,8],['Cooked rice, 1 cup',205,4],['Pulao, 1 plate',500,12],['Biryani, 1 plate',600,22],['Lentil curry (daal), 1 bowl',180,10],['Chickpea curry, 1 bowl',250,12],['Vegetable curry, 1 bowl',150,4],['Chicken curry, 1 bowl',320,28],['Grilled chicken breast, 150 g',250,46],['Beef or mutton curry, 1 bowl',380,28],['Fish fillet, 150 g',220,30],['Egg, 1 whole',70,6],['Omelette, 2 eggs',200,13],['Plain yogurt, 200 g',125,7],['Milk, 1 glass',150,8],['Milk tea with sugar',130,3],['Coffee with milk and sugar',100,2],['Whey protein with water',120,24],['Oatmeal, 1 bowl',250,9],['Bread slice',80,3],['Peanut butter, 1 tbsp',95,4],['Banana',105,1],['Apple',95,0],['Almonds, 20 g',120,4],['Peanuts, 30 g',170,8],['Roasted chickpeas, 30 g',110,6],['Biscuits, 2',80,1],['Samosa, 1',260,5],['Fries, medium',380,4],['Burger',550,25],['Pizza slice',285,12],['Soft drink, 1 can',140,0],['Fruit juice, 1 glass',110,1],['Salad bowl',30,1],['Sugar, 1 tbsp',48,0]];
+var ACTS = [[1.2,'Mostly sitting, little exercise'],[1.375,'Light: walking or exercise 1-3 days a week'],[1.55,'Active: gym, jogging or sport 3-5 days a week'],[1.725,'Very active: hard training 6-7 days a week, or a physical job']];
+var OB = null;
+
+function buildChips(){
   var c = '';
-  FOODS.forEach(function(f,i){ c += '<button data-f="' + i + '">' + esc(f[0]) + '<span>' + f[1] + '</span></button>'; });
+  (S.foods || FOODS).forEach(function(f,i){ c += '<button data-f="' + i + '">' + esc(f[0]) + '<span>' + f[1] + '</span></button>'; });
   $('chips').innerHTML = c;
-  $('chips').addEventListener('click', function(e){
+}
+function stBox(t,v){ return '<div class="st"><span>' + t + '</span><b>' + v + '</b></div>'; }
+function calc(p){
+  var w = +p.w, h = +p.h, a = +p.age, hm = h/100, bmi = w/(hm*hm);
+  var tdee = (10*w + 6.25*h - 5*a + (p.sex === 'm' ? 5 : -161)) * p.act, b = tdee, under = bmi < 18.5;
+  if(p.goal === 'lose' && !under) b = tdee - p.rate*1100;
+  if(p.goal === 'gain') b = tdee + 300;
+  var floor = p.sex === 'm' ? 1500 : 1200, low = b < floor;
+  b = Math.max(floor, b);
+  var t5 = function(x){ return Math.round(x/50)*50; };
+  var weeks = 0, t = +p.target;
+  if(p.goal === 'lose' && t && t < w) weeks = Math.ceil((w-t)/p.rate);
+  if(p.goal === 'gain' && t > w) weeks = Math.ceil((t-w)/0.25);
+  var r = {bmi: bmi, cat: bmi < 18.5 ? 'Underweight' : bmi < 23 ? 'Healthy' : bmi < 27.5 ? 'Overweight' : 'Obese', tdee: t5(tdee), b: t5(b), def: Math.max(0, Math.round((tdee-b)/10)*10), loss: Math.max(0, (tdee-b)*7/7700), weeks: weeks, low: low, under: under, tUnder: t > 0 && t/(hm*hm) < 18.5, pr: Math.round(w*(p.goal === 'maintain' ? 1.5 : 1.8)/5)*5, opts: []};
+  if(p.goal === 'lose'){
+    var fl = t5(tdee);
+    [1,2,3,4].forEach(function(N){ r.opts.push({N: N, n: Math.max(floor, t5((7*N*b - fl)/(7*N - 1))), f: fl}); });
+    var o = r.opts[(+p.flexN || 1) - 1];
+    r.n = o.n; r.f = o.f; r.wk = t5(7*b);
+  } else {
+    r.n = t5((b*7 - 700)/7); r.f = r.n + 700; r.wk = 7*r.n + 700;
+  }
+  return r;
+}
+function chip(on, attr, label){ return '<button class="' + (on ? 'on' : '') + '" ' + attr + '>' + label + '</button>'; }
+function obOpen(){
+  var p = S.profile || {};
+  OB = {step:1, sel:{}, custom:[], p:{name:p.name||'', sex:p.sex||'m', age:p.age||'', h:p.h||'', w:p.w||'', goal:p.goal||'lose', rate:p.rate||0.5, act:p.act||1.55, target:p.target||'', flexN:p.flexN||1}};
+  (S.foods || []).forEach(function(f){
+    var i = -1; LIB.forEach(function(l,j){ if(l[0] === f[0]) i = j; });
+    if(i >= 0) OB.sel[i] = 1; else OB.custom.push(f);
+  });
+  $('ob').hidden = false; obRender();
+}
+function obRead(){
+  var p = OB.p;
+  if($('fN')) p.name = $('fN').value.trim();
+  if($('fA')) p.age = $('fA').value; if($('fH')) p.h = $('fH').value; if($('fW')) p.w = $('fW').value;
+  if($('fT')) p.target = $('fT').value;
+}
+function obRender(){
+  var p = OB.p, st = OB.step, h = '';
+  if(st === 1){
+    h = '<h1>Welcome</h1><p class="tip">A few questions, then the app sets your daily budget. Everything stays on your phone.</p>' +
+      '<p><input id="fN" placeholder="Your name" value="' + esc(p.name) + '" style="width:100%"></p>' +
+      '<div class="chips" style="margin:10px 0">' + chip(p.sex === 'm', 'data-sex="m"', 'Male') + chip(p.sex === 'f', 'data-sex="f"', 'Female') + '</div>' +
+      '<div class="row"><input id="fA" type="number" inputmode="numeric" placeholder="Age" value="' + p.age + '"><input id="fH" type="number" inputmode="numeric" placeholder="Height cm" value="' + p.h + '"><input id="fW" type="number" inputmode="decimal" placeholder="Weight kg" value="' + p.w + '"></div>' +
+      '<div class="row"><input id="fFt" type="number" inputmode="numeric" placeholder="or height: feet"><input id="fIn" type="number" inputmode="numeric" placeholder="and inches"></div>';
+  } else if(st === 2){
+    h = '<h1>Your goal</h1><div class="chips">' + chip(p.goal === 'lose', 'data-goal="lose"', 'Lose fat') + chip(p.goal === 'maintain', 'data-goal="maintain"', 'Stay the same') + chip(p.goal === 'gain', 'data-goal="gain"', 'Gain muscle') + '</div>';
+    if(p.goal === 'lose') h += '<h2 style="margin-top:14px">How fast?</h2><div class="chips">' + [0.25,0.5,0.75].map(function(r){ return chip(+p.rate === r, 'data-rate="' + r + '"', r === 0.25 ? 'Slow, 0.25 kg a week' : r === 0.5 ? 'Steady, 0.5 kg a week' : 'Faster, 0.75 kg a week'); }).join('') + '</div>';
+    if(p.goal !== 'maintain') h += '<p style="margin-top:14px"><input id="fT" type="number" inputmode="decimal" placeholder="Target weight in kg (optional)" value="' + p.target + '" style="width:100%"></p>';
+  } else if(st === 3){
+    h = '<h1>Daily activity</h1><p class="tip">Pick what fits a normal week.</p><div class="chips">' + ACTS.map(function(a){ return chip(+p.act === a[0], 'data-act="' + a[0] + '" style="width:100%;text-align:left;border-radius:12px"', a[1]); }).join('') + '</div>';
+  } else if(st === 4){
+    h = '<h1>Your usual foods</h1><p class="tip">Tap the ones you eat. They become your quick-add buttons. Calories are rough estimates.</p><div class="chips">' +
+      LIB.map(function(f,i){ return chip(OB.sel[i], 'data-lib="' + i + '"', esc(f[0]) + '<span>' + f[1] + '</span>'); }).join('') + '</div>';
+    if(OB.custom.length) h += '<ul style="margin-top:10px">' + OB.custom.map(function(f,i){ return '<li><span class="nm">' + esc(f[0]) + '</span><span class="kc">' + f[1] + ' kcal · ' + f[2] + ' g</span><button data-crm="' + i + '">×</button></li>'; }).join('') + '</ul>';
+    h += '<h2 style="margin-top:14px">Add your own</h2><div class="row"><input id="cn2" placeholder="Food and portion"><input id="ck2" class="n" type="number" inputmode="numeric" placeholder="kcal"><input id="cp2" class="n" type="number" inputmode="numeric" placeholder="g prot"></div><div class="row"><button class="btn ghost2" data-cadd="1" style="flex:1">Add food</button></div>';
+  } else {
+    var r = calc(p), lose = p.goal === 'lose';
+    h = '<h1>' + (p.name ? esc(p.name) + ', your' : 'Your') + ' plan</h1><div class="card"><div class="grid">' +
+      stBox('BMI', r.bmi.toFixed(1) + ' · ' + r.cat) + stBox('Maintenance', fmt(r.tdee) + ' kcal') +
+      (lose ? stBox('Daily deficit', '−' + fmt(r.def) + ' kcal') + stBox('Expected loss', r.loss.toFixed(2) + ' kg a week') : '') +
+      stBox('Daily budget (average)', fmt(r.b) + ' kcal') + stBox('Protein goal', r.pr + ' g') + '</div></div>';
+    if(r.under) h += '<p style="color:var(--over)">Your BMI is in the underweight range, so no calorie deficit is set. Go back and choose Stay the same or Gain muscle.</p>';
+    if(r.tUnder) h += '<p style="color:var(--over)">Your target weight is below the healthy BMI range. Consider a higher target.</p>';
+    if(lose && !r.under && r.def/r.tdee > 0.25) h += '<p style="color:var(--over)">A deficit this big is hard to keep up for your size, and your budget sits close to the safe minimum. Go back and try the Slow pace (0.25 kg a week).</p>';
+    if(lose && !r.under){
+      h += '<h2 style="margin-top:12px">How often do you want a flex day?</h2><div class="chips">' +
+        [['1','Every week'],['2','Every 2 weeks'],['3','Every 3 weeks'],['4','Once a month']].map(function(x){ return chip(String(p.flexN || 1) === x[0], 'data-flex="' + x[0] + '"', x[1]); }).join('') + '</div>' +
+        '<ul style="margin-top:8px">' + r.opts.map(function(o){ return '<li><span class="nm">' + ['Every week','Every 2 weeks','Every 3 weeks','Once a month'][o.N-1] + '</span><span class="kc">normal ' + fmt(o.n) + ' · flex ' + fmt(o.f) + '</span></li>'; }).join('') + '</ul>' +
+        '<p class="tip">A flex day is about your maintenance calories. The more often you take one, the lower your normal days need to be.</p>';
+    }
+    h += '<p class="tip">Weekly budget about ' + fmt(r.wk) + ' kcal.' + (r.weeks ? ' Reaching ' + p.target + ' kg would take about ' + r.weeks + ' weeks.' : '') + (r.low ? ' The budget was kept at a safe minimum.' : '') + ' BMI uses South Asian ranges.</p>' +
+      '<p class="tip">These are estimates from a standard formula, not medical advice. Check your weekly average weight after 3 weeks and adjust the budget in settings if needed. If you have a medical condition, check with a doctor first.</p>';
+  }
+  h += '<p id="obErr" style="color:var(--over);margin:10px 0 0"></p><div class="row" style="margin-top:12px">' + (st > 1 ? '<button class="btn ghost2" data-back="1">Back</button>' : '') + '<button class="btn" data-next="1" style="flex:1">' + (st === 5 ? 'Start tracking' : 'Next') + '</button></div>';
+  $('obBody').innerHTML = h;
+  window.scrollTo(0, 0);
+}
+function obNext(){
+  obRead();
+  var p = OB.p, st = OB.step, err = '';
+  if(st === 1){
+    if(!(+p.age >= 18)) err = 'This tracker is for adults, 18 and over.';
+    else if(+p.age > 90 || !(+p.h >= 120 && +p.h <= 230) || !(+p.w >= 30 && +p.w <= 300)) err = 'Please check your age, height (cm) and weight (kg).';
+  }
+  if(err){ $('obErr').textContent = err; return; }
+  if(st < 5){ OB.step++; obRender(); return; }
+  var r = calc(p);
+  p.age = +p.age; p.h = +p.h; p.w = +p.w; p.rate = +p.rate; p.act = +p.act;
+  S.profile = p;
+  S.settings = {normal: r.n, flex: r.f, week: r.wk, protein: r.pr};
+  var foods = LIB.filter(function(f,i){ return OB.sel[i]; }).concat(OB.custom);
+  S.foods = foods.length ? foods : undefined;
+  save(); $('ob').hidden = true; buildChips(); render();
+}
+function initOb(){
+  $('obBody').addEventListener('click', function(e){
     var b = e.target.closest('button'); if(!b) return;
-    var f = FOODS[Number(b.getAttribute('data-f'))]; addItem(f[0], f[1], f[2]);
+    var p = OB.p, d = function(k){ return b.getAttribute(k); };
+    if(d('data-next')) return obNext();
+    obRead();
+    if(d('data-back')){ OB.step--; }
+    else if(d('data-sex')) p.sex = d('data-sex');
+    else if(d('data-goal')) p.goal = d('data-goal');
+    else if(d('data-rate')) p.rate = +d('data-rate');
+    else if(d('data-act')) p.act = +d('data-act');
+    else if(d('data-flex')) p.flexN = +d('data-flex');
+    else if(d('data-lib') !== null){ var i = d('data-lib'); if(OB.sel[i]) delete OB.sel[i]; else OB.sel[i] = 1; }
+    else if(d('data-crm') !== null) OB.custom.splice(+d('data-crm'), 1);
+    else if(d('data-cadd')){
+      var n = $('cn2').value.trim(), k = +$('ck2').value;
+      if(!n || !(k > 0)){ $('obErr').textContent = 'Enter a food name and calories.'; return; }
+      OB.custom.push([n, k, +$('cp2').value || 0]);
+    }
+    obRender();
+  });
+  $('obBody').addEventListener('input', function(e){
+    if(e.target.id === 'fFt' || e.target.id === 'fIn'){
+      var ft = +$('fFt').value, inch = +$('fIn').value;
+      if(ft > 0) $('fH').value = Math.round((ft*12 + inch)*2.54);
+    }
+  });
+  $('redo').addEventListener('click', obOpen);
+  buildChips();
+  if(!S.profile && !Object.keys(S.days).length) obOpen();
+}
+
+var FDB = [
+['Roti (chapati)',270,8.5,'1 roti',42],['Paratha, plain',330,7,'1 paratha',80],['Aloo paratha',290,6,'1 paratha',120],['Naan, plain',290,9,'1 naan',90],['Keema naan',340,12,'1 naan',170],['Puri',400,7,'1 puri',35],['Tandoori roti',260,8,'1 roti',60],['Sheermal',330,8,'1 piece',100],['White bread',265,9,'1 slice',30],
+['Boiled rice',130,2.7,'1 plate',200],['Chicken biryani',195,8,'1 plate',350],['Beef biryani',205,9,'1 plate',350],['Mutton pulao (yakhni)',185,7.5,'1 plate',300],['Chicken pulao',180,8,'1 plate',300],['Pea and potato pulao',165,3.5,'1 plate',300],['Egg fried rice',180,6,'1 plate',300],['Khichdi',140,5,'1 bowl',250],['Zarda (sweet rice)',220,2.5,'1 plate',150],
+['Chicken karahi',190,17,'1 serving',250],['Chicken curry (salan)',150,12,'1 bowl',250],['Chicken korma',190,14,'1 bowl',250],['Chicken handi',200,15,'1 serving',250],['Mutton karahi',250,17,'1 serving',250],['Mutton curry',220,15,'1 bowl',250],['Beef curry',200,16,'1 bowl',250],['Nihari',190,12,'1 bowl',300],['Haleem',150,9,'1 bowl',300],['Paya',130,10,'1 bowl',300],['Keema (mince curry)',230,15,'1 plate',200],['Keema matar',200,13,'1 plate',200],['Chapli kebab',260,15,'1 kebab',100],['Seekh kebab',250,17,'1 piece',60],['Shami kebab',220,14,'1 piece',50],['Chicken tikka',170,24,'1 serving',200],['Chicken malai boti',200,20,'1 serving',200],['Mutton chops',280,22,'1 serving',150],['Fried chicken',270,21,'1 piece',110],['Grilled chicken breast',165,31,'1 serving',150],['Fish fry',230,18,'1 piece',150],['Fish curry',140,14,'1 bowl',250],
+['Boiled egg',155,13,'1 egg',50],['Fried egg',200,13,'1 egg',50],['Omelette (2 eggs)',195,11,'1 omelette',120],['Anda bhurji (egg masala)',190,11,'1 serving',150],
+['Daal mash',130,6,'1 bowl',200],['Daal chana',150,7,'1 bowl',200],['Daal masoor',120,6,'1 bowl',200],['Daal moong',115,6,'1 bowl',200],['Chana masala (chole)',145,6.5,'1 bowl',200],['Peas and chickpea curry',130,5,'1 bowl',200],['Rajma (kidney beans)',130,6.5,'1 bowl',200],['Lobia (black-eyed peas)',125,6,'1 bowl',200],['Aloo gobi',100,2.5,'1 bowl',200],['Aloo matar',105,3,'1 bowl',200],['Bhindi (okra) fry',110,2.5,'1 serving',150],['Saag (sarson ka saag)',90,3.5,'1 bowl',200],['Palak paneer',160,7,'1 bowl',200],['Paneer curry',190,9,'1 bowl',200],['Baingan bharta',100,2,'1 bowl',200],['Karela (bitter gourd)',90,2,'1 serving',150],['Mixed vegetable curry',85,2,'1 bowl',200],
+['Salad (cucumber, carrot)',20,1,'1 bowl',100],['Raita',60,3,'1 bowl',150],['Yogurt (dahi), home',62,3.5,'1 bowl',200],
+['Lassi, sweet',85,3,'1 glass',300],['Lassi, salted',40,3,'1 glass',300],['Milk, full fat',70,3.5,'1 glass',250],['Milk tea (chai) with sugar',65,1.5,'1 mug',200],['Sugarcane juice',45,0.2,'1 glass',300],['Soft drink',42,0,'1 can',330],['Mango milkshake',90,2.5,'1 glass',300],['Falooda',130,3,'1 glass',300],['Packaged fruit juice',45,0.5,'1 glass',250],
+['Samosa (aloo)',300,5,'1 samosa',70],['Pakora (mixed fritters)',320,8,'1 plate',120],['Aloo tikki',220,4,'1 tikki',80],['Dahi bhalla',150,6,'1 plate',200],['Gol gappay (pani puri)',150,3,'6 pieces',130],['Chana chaat',150,6,'1 plate',200],['Fruit chaat',90,1,'1 plate',200],['Papri chaat',230,5,'1 plate',150],['Bun kabab',250,11,'1 bun kabab',180],['Chicken paratha roll',230,11,'1 roll',250],['Shawarma',220,12,'1 shawarma',220],['Beef burger',260,13,'1 burger',200],['Zinger burger',270,12,'1 burger',230],['Pizza',270,11,'1 slice',105],['French fries',310,3.5,'1 medium',120],['Pasta with sauce',160,5.5,'1 plate',250],['Chicken nuggets',290,15,'6 pieces',100],['Club sandwich',230,10,'1 sandwich',250],['Chowmein noodles',160,5,'1 plate',300],['Chicken corn soup',45,3,'1 bowl',250],
+['Gulab jamun',300,3,'1 piece',50],['Jalebi',380,2,'1 serving',100],['Laddu or barfi (mithai)',420,6,'1 piece',40],['Suji halwa',290,3.5,'1 serving',100],['Kheer',140,3.5,'1 bowl',150],['Ice cream',207,3.5,'1 scoop',70],
+['Banana',90,1,'1 medium',120],['Apple',52,0.3,'1 medium',180],['Mango',60,0.8,'1 medium',200],['Dates (khajoor)',280,2,'3 dates',25],['Peanuts',570,25,'1 handful',30],['Almonds',580,21,'1 handful',20],['Roasted chickpeas (chana)',370,20,'1 handful',30],['Peanut butter',590,25,'1 tbsp',16],['Biscuits (tea biscuits)',450,6,'2 biscuits',20],['Desi ghee',900,0,'1 tbsp',14],['Cooking oil',880,0,'1 tbsp',14],['Sugar',400,0,'1 tbsp',12],['Whey protein powder',400,80,'1 scoop',30],['Oatmeal, cooked',70,2.5,'1 bowl',250]
+];
+var CF = null, CG = 0;
+function fRes(){
+  var q = $('fq').value.trim().toLowerCase(), h = '';
+  if(q){
+    var t = q.split(/\s+/);
+    var m = [];
+    FDB.forEach(function(f,i){ var n = f[0].toLowerCase(); if(t.every(function(w){ return n.indexOf(w) >= 0; })) m.push('<button data-fi="' + i + '">' + esc(f[0]) + '</button>'); });
+    h = m.slice(0,10).join('') || '<span class="tip">No match. Try another word, or use Other food above.</span>';
+  }
+  $('fres').innerHTML = h;
+}
+function fVals(){
+  var f = FDB[CF];
+  return {k: Math.round(f[1]*CG/100), p: Math.round(f[2]*CG/10)/10};
+}
+function fShow(){
+  if(CF === null){ $('fsel').hidden = true; return; }
+  var f = FDB[CF], v = fVals();
+  $('fsel').hidden = false;
+  $('finfo').innerHTML = '<b>' + esc(f[0]) + '</b><br><span class="tip">' + f[1] + ' kcal and ' + f[2] + ' g protein per 100 g. A regular serving (' + esc(f[3]) + ') is about ' + f[4] + ' g.</span>';
+  $('fmult').innerHTML = [[0.5,'Half'],[1,'1 serving'],[1.5,'1½'],[2,'2 servings']].map(function(m){ return chip(Math.abs(CG - f[4]*m[0]) < 0.5, 'data-fm="' + m[0] + '"', m[1]); }).join('');
+  $('fout').textContent = 'About ' + v.k + ' kcal · ' + v.p + ' g protein for ' + Math.round(CG) + ' g';
+}
+function initCalc(){
+  $('fq').addEventListener('input', fRes);
+  $('fres').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    CF = Number(b.getAttribute('data-fi')); CG = FDB[CF][4]; $('fg').value = ''; fShow();
+  });
+  $('fmult').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    CG = FDB[CF][4] * Number(b.getAttribute('data-fm')); $('fg').value = ''; fShow();
+  });
+  $('fg').addEventListener('input', function(){ if(CF !== null){ CG = Number($('fg').value) || 0; fShow(); } });
+  $('fadd').addEventListener('click', function(){
+    if(CF === null || !(CG > 0)) return;
+    var v = fVals();
+    addItem(FDB[CF][0] + ', ' + Math.round(CG) + ' g', v.k, v.p);
+    CF = null; CG = 0; $('fq').value = ''; $('fg').value = ''; fRes(); fShow();
+  });
+}
+
+var selIdx = {}, msgT = null, shareText = '';
+function msg(t){ $('msg').textContent = t; clearTimeout(msgT); msgT = setTimeout(function(){ $('msg').textContent = ''; }, 3500); }
+function cp(x){ return {n: x.n, k: x.k, p: x.p}; }
+function renderMeals(){
+  var ms = S.meals || [], h = '';
+  ms.forEach(function(m,i){
+    var k = 0, p = 0; m.items.forEach(function(x){ k += x.k; p += x.p; });
+    h += '<li><span class="nm">' + esc(m.n) + '</span><span class="kc">' + fmt(k) + ' kcal · ' + fmt(p) + ' g</span><button data-ma="' + i + '" aria-label="Add meal">＋</button><button data-md="' + i + '" aria-label="Delete meal">×</button></li>';
+  });
+  $('mList').innerHTML = h || '<p class="empty">No saved meals yet. Tick foods in the list above and tap Save ticked as meal.</p>';
+}
+function chartSvg(days){
+  var pts = [];
+  days.forEach(function(dt,i){ var w = getDay(key(dt)).w; if(w > 0) pts.push([i,w]); });
+  if(pts.length < 2) return '<p class="tip">Log your weight on at least 2 days to see the chart.</p>';
+  var ws = pts.map(function(p){ return p[1]; }), lo = Math.min.apply(null,ws) - 0.5, hi = Math.max.apply(null,ws) + 0.5;
+  var n = Math.max(1, days.length-1), W = 300, H = 110, L = 34;
+  var X = function(i){ return L + (W-L-8)*i/n; }, Y = function(v){ return 10 + (H-24)*(1-(v-lo)/(hi-lo)); };
+  var line = pts.map(function(p){ return X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1); }).join(' ');
+  var dots = pts.map(function(p){ return '<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="3" fill="var(--accent)"/>'; }).join('');
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Weight chart"><polyline points="' + line + '" fill="none" stroke="var(--accent)" stroke-width="2"/>' + dots +
+    '<text x="2" y="' + (Y(hi)+4) + '" font-size="10" fill="var(--mute)">' + hi.toFixed(1) + '</text><text x="2" y="' + (Y(lo)+4) + '" font-size="10" fill="var(--mute)">' + lo.toFixed(1) + '</text></svg>';
+}
+function backupSave(){
+  var json = JSON.stringify(S), name = 'kcal-backup-' + key(new Date()) + '.json', file = null;
+  try{ file = new File([json], name, {type: 'application/json'}); }catch(e){}
+  if(file && navigator.canShare && navigator.canShare({files: [file]})){
+    navigator.share({files: [file], title: 'Kcal Budget backup'}).catch(function(){});
+  } else {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([json], {type: 'application/json'})); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+}
+function backupLoad(file){
+  var r = new FileReader();
+  r.onload = function(){
+    try{
+      var o = JSON.parse(r.result);
+      if(!o || typeof o.days !== 'object') throw 0;
+      if(!confirm('Replace everything in the app with this backup?')) return;
+      var d = def();
+      d.settings = Object.assign(d.settings, o.settings || {}); d.days = o.days; d.updated = Date.now();
+      d.profile = o.profile; d.foods = o.foods; d.meals = o.meals;
+      S = d; save(); buildChips(); render(); alert('Backup restored.');
+    }catch(e){ alert('That file is not a valid backup.'); }
+  };
+  r.readAsText(file);
+}
+function initFeat(){
+  $('list').addEventListener('change', function(e){
+    var c = e.target.closest('input'); if(!c) return;
+    var i = c.getAttribute('data-sel'); if(c.checked) selIdx[i] = 1; else delete selIdx[i];
+  });
+  $('mSave').addEventListener('click', function(){
+    var items = getDay(key(cur)).items, ch = items.filter(function(x,i){ return selIdx[i]; });
+    if(!ch.length) ch = items;
+    if(!ch.length){ msg('Log some foods first.'); return; }
+    var n = prompt('Name this meal', 'My usual meal'); if(!n) return;
+    S.meals = (S.meals || []).concat([{n: n.trim().slice(0,40), items: ch.map(cp)}]);
+    selIdx = {}; save(); render(); msg('Meal saved.');
+  });
+  $('mList').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    var a = b.getAttribute('data-ma'), d = b.getAttribute('data-md');
+    if(a !== null){
+      var m = S.meals[Number(a)], day = ensure(key(cur));
+      m.items.forEach(function(x){ day.items.push(cp(x)); }); save(); render(); msg('Added ' + m.n + '.');
+    } else if(d !== null && confirm('Delete this saved meal?')){
+      S.meals.splice(Number(d), 1); save(); render();
+    }
+  });
+  $('yCopy').addEventListener('click', function(){
+    var y = new Date(cur); y.setDate(y.getDate()-1);
+    var yd = getDay(key(y));
+    if(!yd.items.length){ msg('Nothing was logged the day before.'); return; }
+    var day = ensure(key(cur));
+    yd.items.forEach(function(x){ day.items.push(cp(x)); }); save(); render(); msg('Copied ' + yd.items.length + ' foods from the day before.');
+  });
+  $('rShare').addEventListener('click', function(){
+    if(shareText) window.open('https://wa.me/?text=' + encodeURIComponent(shareText), '_blank');
+  });
+  $('bSave').addEventListener('click', backupSave);
+  $('bLoad').addEventListener('click', function(){ $('bFile').click(); });
+  $('bFile').addEventListener('change', function(){ if($('bFile').files[0]) backupLoad($('bFile').files[0]); $('bFile').value = ''; });
+}
+
+var deferredInstall = null;
+window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); deferredInstall = e; var b = document.getElementById('instGo'); if(b) b.hidden = false; });
+function isStandalone(){ return window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches); }
+function showInstall(){
+  var ua = navigator.userAgent, ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), and = /Android/.test(ua);
+  var h = '<h1>Install Kcal Budget</h1><p class="tip">Add it to your Home Screen so it opens like a normal app. Do this first, then set up your profile. Your data is saved separately in the browser and in the installed app, so use only one of them.</p>';
+  if(ios || !and) h += '<div class="card"><h2>iPhone (Safari)</h2><p>1. Tap the <b>Share</b> button, the square with an arrow, at the bottom of Safari.</p><p>2. Scroll down and tap <b>Add to Home Screen</b>.</p><p>3. Tap <b>Add</b>, then open Kcal Budget from your Home Screen.</p></div>';
+  if(and || !ios) h += '<div class="card"><h2>Android (Chrome)</h2><button class="btn" id="instGo" data-instgo="1" style="width:100%;margin-bottom:10px"' + (deferredInstall ? '' : ' hidden') + '>Install now</button><p>1. Tap the <b>⋮</b> menu at the top right of Chrome.</p><p>2. Tap <b>Install app</b> or <b>Add to Home screen</b>.</p><p>3. Open Kcal Budget from your Home screen.</p></div>';
+  h += '<p class="tip">Opened this link inside WhatsApp or another app? Tap its menu and choose <b>Open in Safari</b> or <b>Open in Chrome</b> first.</p><div class="row"><button class="btn ghost2" data-instskip="1" style="flex:1">Continue in the browser</button></div>';
+  $('instBody').innerHTML = h; $('inst').hidden = false; window.scrollTo(0, 0);
+}
+function initInstall(){
+  $('instBody').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    if(b.getAttribute('data-instgo') && deferredInstall){ deferredInstall.prompt(); }
+    if(b.getAttribute('data-instskip')){ try{ localStorage.setItem('kcal-inst-seen', '1'); }catch(x){} $('inst').hidden = true; }
+  });
+  $('instHelp').addEventListener('click', showInstall);
+  var seen = false; try{ seen = localStorage.getItem('kcal-inst-seen') === '1'; }catch(x){}
+  if(!isStandalone() && !seen) showInstall();
+}
+
+(function init(){
+  initOb();
+  initCalc();
+  initFeat();
+  initInstall();
+  var lpT = null, lpFired = false;
+  function lpClear(){ clearTimeout(lpT); lpT = null; }
+  $('chips').addEventListener('pointerdown', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    lpFired = false; lpClear();
+    lpT = setTimeout(function(){
+      lpFired = true; lpT = null;
+      var i = Number(b.getAttribute('data-f')), list = S.foods || FOODS, f = list[i];
+      if(f && confirm('Remove "' + f[0] + '" from your buttons?')){
+        S.foods = list.filter(function(x,j){ return j !== i; }); save(); buildChips();
+      }
+    }, 600);
+  });
+  ['pointerup','pointerleave','pointercancel'].forEach(function(t){ $('chips').addEventListener(t, lpClear); });
+  $('chips').addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  $('chips').addEventListener('click', function(e){
+    if(lpFired){ lpFired = false; return; }
+    var b = e.target.closest('button'); if(!b) return;
+    var f = (S.foods || FOODS)[Number(b.getAttribute('data-f'))]; if(f) addItem(f[0], f[1], f[2]);
+  });
+  $('wipe').addEventListener('click', function(){
+    if(!confirm('Delete ALL your logs, weights and settings and start over? This cannot be undone.')) return;
+    try{ localStorage.removeItem(KEY); }catch(e){}
+    S = def(); cur = new Date(); buildChips(); render(); obOpen();
   });
   $('add').addEventListener('click', function(){
     var n = $('cn').value.trim() || 'Other food', k = $('ck').value;
@@ -330,14 +695,14 @@ function setView(v){
   });
   $('list').addEventListener('click', function(e){
     var b = e.target.closest('button'); if(!b) return;
-    var day = ensure(key(cur)); day.items.splice(Number(b.getAttribute('data-rm')),1); save(); render();
+    var day = ensure(key(cur)); day.items.splice(Number(b.getAttribute('data-rm')),1); selIdx = {}; save(); render();
   });
   $('week').addEventListener('click', function(e){
     var b = e.target.closest('button'); if(!b) return;
     var p = b.getAttribute('data-day').split('-'); cur = new Date(+p[0], +p[1]-1, +p[2]); render();
   });
-  $('prev').addEventListener('click', function(){ cur.setDate(cur.getDate()-1); render(); });
-  $('next').addEventListener('click', function(){ cur.setDate(cur.getDate()+1); render(); });
+  $('prev').addEventListener('click', function(){ cur.setDate(cur.getDate()-1); selIdx = {}; render(); });
+  $('next').addEventListener('click', function(){ cur.setDate(cur.getDate()+1); selIdx = {}; render(); });
   $('tNormal').addEventListener('click', function(){ ensure(key(cur)).flex = false; save(); render(); });
   $('tFlex').addEventListener('click', function(){ ensure(key(cur)).flex = true; save(); render(); });
   $('clr').addEventListener('click', function(){ ensure(key(cur)).items = []; save(); render(); });
