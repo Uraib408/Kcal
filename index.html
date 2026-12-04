@@ -150,6 +150,8 @@ input{border-radius:14px;background:var(--bg)}
       <div class="pbar"><b id="pfill"></b></div>
     </div>
   </section>
+  <div class="row" style="margin:-4px 0 12px"><button class="btn ghost2" id="sugBtn" style="flex:1">What can I eat?</button></div>
+  <section class="card" id="sugCard" hidden><div id="sugBody"></div></section>
 
   <section class="card">
     <h2>Daily check-in: workout and morning weight (kg)</h2>
@@ -160,16 +162,17 @@ input{border-radius:14px;background:var(--bg)}
     <h2>Tap to add what you ate</h2>
     <div class="chips" id="chips"></div>
     <p class="tip">Swipe each row sideways. Tap to add, press and hold to remove.</p>
+    <div class="row"><input id="cn" placeholder="Other food" aria-label="Food name" style="width:100%"></div>
     <div class="row">
-      <input id="cn" placeholder="Other food" aria-label="Food name">
-      <input id="ck" class="n" type="number" inputmode="numeric" placeholder="kcal" aria-label="Calories">
-      <input id="cp" class="n" type="number" inputmode="numeric" placeholder="g prot" aria-label="Protein grams">
+      <input id="ck" type="number" inputmode="numeric" placeholder="kcal" aria-label="Calories">
+      <input id="cp" type="number" inputmode="numeric" placeholder="g protein" aria-label="Protein grams">
+      <input id="cg" type="number" inputmode="numeric" placeholder="weight g" aria-label="Weight in grams">
     </div>
     <div class="row"><button class="btn" id="add" style="flex:1">Add food</button></div>
   </section>
 
   <section class="card">
-    <h2>Calculate a food (about 110 Pakistani foods)</h2>
+    <h2>Calculate a food (about 230 foods)</h2>
     <input id="fq" placeholder="Search, e.g. biryani, samosa, karahi" style="width:100%" aria-label="Search foods">
     <div class="chips" id="fres" style="margin-top:8px"></div>
     <div id="fsel" hidden style="margin-top:12px">
@@ -178,7 +181,7 @@ input{border-radius:14px;background:var(--bg)}
       <div class="row"><input id="fg" class="n" type="number" inputmode="numeric" placeholder="or grams" style="max-width:120px" aria-label="Amount in grams"><button class="btn" id="fadd" style="flex:1">Add to today</button></div>
       <div id="fout" style="font-weight:800;font-size:19px;margin-top:10px"></div>
     </div>
-    <p class="tip">These are rough estimates for typical home and restaurant cooking. Oil, ghee and portion size change the numbers a lot. For a closer estimate of your own recipe, ask Claude at claude.ai.</p>
+    <p class="tip">These are rough estimates for typical home and restaurant cooking. Oil, ghee, brand and portion size change the numbers a lot (restaurant and chain items can be off by 20% or more). For a closer estimate of your own recipe, ask Claude at claude.ai.</p>
   </section>
 
   <section class="card">
@@ -191,6 +194,11 @@ input{border-radius:14px;background:var(--bg)}
   <section class="card">
     <h2>Saved meals</h2>
     <ul id="mList"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Weekly coach</h2>
+    <div id="coachBody"></div>
   </section>
 
   <section class="card">
@@ -253,7 +261,7 @@ var FOODS = MY.concat([
 function def(){ return {settings:{normal:1900,flex:2600,protein:150,week:14000},days:{}}; }
 var S;
 function load(){
-  try{ var r = localStorage.getItem(KEY); if(r){ var o = JSON.parse(r); var d = def(); d.settings = Object.assign(d.settings, o.settings||{}); d.days = o.days||{}; d.updated = o.updated||0; d.profile = o.profile; d.foods = o.foods; d.meals = o.meals; d.archive = o.archive; d.fv = o.fv || 0;
+  try{ var r = localStorage.getItem(KEY); if(r){ var o = JSON.parse(r); var d = def(); d.settings = Object.assign(d.settings, o.settings||{}); d.days = o.days||{}; d.updated = o.updated||0; d.profile = o.profile; d.foods = o.foods; d.meals = o.meals; d.archive = o.archive; d.coach = o.coach; d.coachLast = o.coachLast; d.fv = o.fv || 0;
       if(d.fv < 3){
         if(d.foods){
           var old = ['Yogurt 250 g + 10 g sugar','Boiled eggs, 210 g','Homemade chicken, 200 g cooked'];
@@ -284,6 +292,7 @@ function target(day){ return day.flex ? S.settings.flex : S.settings.normal; }
 
 function render(){
   var k = key(cur), day = getDay(k), tgt = target(day);
+  day.items.forEach(normItem);
   var kcal = sum(day,'k'), prot = sum(day,'p');
   $('date').textContent = cur.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
   $('tNormal').className = day.flex ? '' : 'on';
@@ -337,7 +346,7 @@ function render(){
     ? 'About ' + fmt(wl/daysLeft) + ' kcal a day left for the remaining ' + daysLeft + (daysLeft===1 ? ' day.' : ' days.')
     : (wl<0 ? 'You are over the weekly budget. Trim the next few days a little, no crash dieting.' : '');
 
-  $('hi').textContent = (S.profile && S.profile.name) ? 'Hi, ' + S.profile.name : '';
+  renderExtras();
   renderMeals(); renderCheck(); if(view === 'report') renderReport();
   $('sN').value = S.settings.normal; $('sF').value = S.settings.flex;
   $('sW').value = S.settings.week; $('sP').value = S.settings.protein;
@@ -347,6 +356,7 @@ var toastT = null;
 function toast(t){ var el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(function(){ el.hidden = true; }, 1800); }
 function addItem(n,k,p,g){
   var day = ensure(key(cur)), it = {n: n, k: Number(k) || 0, p: Number(p) || 0};
+  if(!(g > 0)) g = guessGrams(n);
   if(g > 0){ it.u = 'g'; it.g = g; it.bg = g; } else { it.u = '×'; it.g = 1; it.bg = 1; }
   it.bk = it.k; it.bp = it.p;
   day.items.push(it); save(); render();
@@ -397,8 +407,8 @@ function renderReport(){
     box('Workouts', gym+' of '+goalG)+
     box('Avg weight', wtxt)+
     box('Days over budget', over+' of '+logged)+
-    box('Days at protein goal', pg+' of '+logged)+'</div>'+
-    '<p class="tip">Eaten '+fmt(kc)+' of '+fmt(budget)+' budget. Averages count only the days you logged food. Workout goal is 5 per week.</p>';
+    box('Days at protein goal', pg+' of '+logged)+(rMode === 'week' ? box('Weekly score', scoreFor(days).s+' of 100') : '')+box('Logging streak', streak()+' days')+'</div>'+
+    '<p class="tip">Eaten '+fmt(kc)+' of '+fmt(budget)+' budget. Averages count only the days you logged food. Workout goal is 5 per week. Weekly score: 40 points for logging, 30 for staying on budget, 20 for protein, 10 for workouts.</p>';
   $('rChart').innerHTML = chartSvg(days);
   shareText = 'Kcal Budget · ' + $('rT').textContent + '\n' + (logged ? 'Average: ' + fmt(kc/logged) + ' kcal and ' + fmt(pr/logged) + ' g protein a day\n' : '') + 'Workouts: ' + gym + ' of ' + goalG + '\nWeight: ' + wtxt + '\nDays over budget: ' + over + ' of ' + logged;
   $('rDays').innerHTML = rows;
@@ -561,7 +571,118 @@ var FDB = [
 ['Lassi, sweet',85,3,'1 glass',300],['Lassi, salted',40,3,'1 glass',300],['Milk, full fat',70,3.5,'1 glass',250],['Milk tea (chai) with sugar',65,1.5,'1 mug',200],['Sugarcane juice',45,0.2,'1 glass',300],['Soft drink',42,0,'1 can',330],['Mango milkshake',90,2.5,'1 glass',300],['Falooda',130,3,'1 glass',300],['Packaged fruit juice',45,0.5,'1 glass',250],
 ['Samosa (aloo)',300,5,'1 samosa',70],['Pakora (mixed fritters)',320,8,'1 plate',120],['Aloo tikki',220,4,'1 tikki',80],['Dahi bhalla',150,6,'1 plate',200],['Gol gappay (pani puri)',150,3,'6 pieces',130],['Chana chaat',150,6,'1 plate',200],['Fruit chaat',90,1,'1 plate',200],['Papri chaat',230,5,'1 plate',150],['Bun kabab',250,11,'1 bun kabab',180],['Chicken paratha roll',230,11,'1 roll',250],['Shawarma',220,12,'1 shawarma',220],['Beef burger',260,13,'1 burger',200],['Zinger burger',270,12,'1 burger',230],['Pizza',270,11,'1 slice',105],['French fries',310,3.5,'1 medium',120],['Pasta with sauce',160,5.5,'1 plate',250],['Chicken nuggets',290,15,'6 pieces',100],['Club sandwich',230,10,'1 sandwich',250],['Chowmein noodles',160,5,'1 plate',300],['Chicken corn soup',45,3,'1 bowl',250],
 ['Gulab jamun',300,3,'1 piece',50],['Jalebi',380,2,'1 serving',100],['Laddu or barfi (mithai)',420,6,'1 piece',40],['Suji halwa',290,3.5,'1 serving',100],['Kheer',140,3.5,'1 bowl',150],['Ice cream',207,3.5,'1 scoop',70],
-['Banana',90,1,'1 medium',120],['Apple',52,0.3,'1 medium',180],['Mango',60,0.8,'1 medium',200],['Dates (khajoor)',280,2,'3 dates',25],['Peanuts',570,25,'1 handful',30],['Almonds',580,21,'1 handful',20],['Roasted chickpeas (chana)',370,20,'1 handful',30],['Peanut butter',590,25,'1 tbsp',16],['Biscuits (tea biscuits)',450,6,'2 biscuits',20],['Desi ghee',900,0,'1 tbsp',14],['Cooking oil',880,0,'1 tbsp',14],['Sugar',400,0,'1 tbsp',12],['Whey protein powder',400,80,'1 scoop',30],['Oatmeal, cooked',70,2.5,'1 bowl',250]
+['Banana',90,1,'1 medium',120],['Apple',52,0.3,'1 medium',180],['Mango',60,0.8,'1 medium',200],['Dates (khajoor)',280,2,'3 dates',25],['Peanuts',570,25,'1 handful',30],['Almonds',580,21,'1 handful',20],['Roasted chickpeas (chana)',370,20,'1 handful',30],['Peanut butter',590,25,'1 tbsp',16],['Biscuits (tea biscuits)',450,6,'2 biscuits',20],['Desi ghee',900,0,'1 tbsp',14],['Cooking oil',880,0,'1 tbsp',14],['Sugar',400,0,'1 tbsp',12],['Whey protein powder',400,80,'1 scoop',30],['Oatmeal, cooked',70,2.5,'1 bowl',250],
+['Lasagna',165,9,'1 serving',300],
+['Chicken alfredo pasta',177.1,8.6,'1 plate',350],
+['Creamy chicken penne',165.7,8,'1 plate',350],
+['Spaghetti bolognese',148.6,7.4,'1 plate',350],
+['Penne arrabbiata',143.3,4,'1 plate',300],
+['Mac and cheese',192,7.2,'1 bowl',250],
+['Pesto pasta',173.3,5,'1 plate',300],
+['Baked chicken pasta',171.4,9.1,'1 serving',350],
+['Crunchy chicken pasta (cafe)',185.7,8.6,'1 plate',350],
+['Garlic bread',300,6.7,'2 slices',60],
+['Pasta salad',150,4,'1 bowl',200],
+['Pizza, cheese',245.5,10.9,'1 large slice',110],
+['Pizza, pepperoni',272.7,10.9,'1 large slice',110],
+['Pizza, chicken tikka',239.1,11.3,'1 large slice',115],
+['Pizza, fajita',234.8,11.3,'1 large slice',115],
+['Pizza, BBQ chicken',243.5,11.3,'1 large slice',115],
+['Pizza, Hawaiian',230.4,9.6,'1 large slice',115],
+['Pizza, vegetable',218.2,8.2,'1 large slice',110],
+['Pizza, stuffed crust',272,11.2,'1 large slice',125],
+['Pizza, malai boti',241.7,11.7,'1 large slice',120],
+['Pizza, personal 8 inch, chicken',240,10.7,'1 pizza',300],
+['Chicken tikka boti',166.7,22.7,'6 pieces',150],
+['Chicken malai boti (6 pieces)',193.3,21.3,'6 pieces',150],
+['Chicken behari boti',180,20,'6 pieces',150],
+['Beef boti',200,20,'6 pieces',150],
+['Mutton tikka',220,18.7,'4 pieces',150],
+['Chicken afghani tikka',193.3,21.3,'1 serving',150],
+['Chicken fajita (grilled strips)',140,16,'1 serving',200],
+['Fajita wrap',192,10.4,'1 wrap',250],
+['Gola kebab',240,16,'2 pieces',100],
+['Reshmi kebab',216.7,20,'2 pieces',120],
+['Chicken cheese kebab',300,22,'1 piece',100],
+['BBQ chicken leg quarter',168,15.2,'1 piece',250],
+['Chicken wings, BBQ (6)',240,18,'6 wings',200],
+['Chicken wings, fried (6)',245.5,16.4,'6 wings',220],
+['KFC Zinger burger',266.7,12.8,'1 burger',195],
+['KFC Zinger tower burger',257.1,11.4,'1 burger',280],
+['KFC Mighty Zinger',239.4,11.5,'1 burger',330],
+['KFC Hot and Crispy chicken',225,17.5,'1 piece',120],
+['KFC Twister wrap',204.3,9.6,'1 wrap',230],
+['KFC hot wings',271.4,17.1,'1 wing',35],
+['KFC popcorn chicken',276.9,14.6,'1 regular box',130],
+['KFC coleslaw',150,1,'1 cup',100],
+['McDonalds Big Mac',274.4,11.6,'1 burger',215],
+['McDonalds McChicken',275.9,9.7,'1 burger',145],
+['McDonalds McArabia chicken',217.4,10.4,'1 wrap',230],
+['McDonalds fries, medium',278.3,3.5,'1 medium',115],
+['McDonalds McNuggets (6)',270,14,'6 pieces',100],
+['McDonalds McFlurry',165,3.5,'1 regular',200],
+['Cheeseburger',250,12.5,'1 burger',120],
+['Double beef burger, chain',236.4,12.7,'1 burger',330],
+['Smash beef burger (gourmet)',295.5,14.5,'1 burger',220],
+['Chicken burger, crispy (local shop)',236.8,11.6,'1 burger',190],
+['Chicken cheese burger',236.4,11.8,'1 burger',220],
+['Grilled chicken burger',200,15,'1 burger',200],
+['Aloo tikki burger',223.5,5.3,'1 burger',170],
+['Burger with patty and egg (street)',252.6,11.6,'1 burger',190],
+['Fish fillet burger',237.5,10,'1 burger',160],
+['Grilled chicken sandwich',172.7,11.8,'1 sandwich',220],
+['Chicken tikka sandwich',181.8,10.9,'1 sandwich',220],
+['Egg sandwich',183.3,8.9,'1 sandwich',180],
+['Grilled cheese sandwich',237.5,9.4,'1 sandwich',160],
+['Sub sandwich, 6 inch chicken',182.6,11.3,'1 sub',230],
+['Fish and chips',175,7.5,'1 plate',400],
+['Chicken shawarma plate',175,9.5,'1 plate',400],
+['Beef shawarma',218.2,10.9,'1 shawarma',220],
+['Chicken Manchurian',152,8.8,'1 serving',250],
+['Chicken chilli dry',180,12,'1 serving',200],
+['Mayonnaise',714.3,1.4,'1 tbsp',14],
+['Garlic mayo dip',666.7,1.7,'1 dip cup',30],
+['Ketchup',117.6,1.2,'1 tbsp',17],
+['Cheese slice',350,20,'1 slice',20],
+['Mozzarella cheese',283.3,20,'30 g',30],
+['Cappuccino, regular',50,2.5,'1 cup',240],
+['Latte, regular',54.3,2.9,'1 cup',350],
+['Caramel latte',80,2.6,'1 cup',350],
+['Mocha',94.3,2.9,'1 cup',350],
+['Cold coffee (milk and sugar)',80,2.3,'1 glass',350],
+['Frappe',95,2,'1 glass',400],
+['Iced tea, sweetened',34.3,0,'1 glass',350],
+['Mint margarita (mojito)',42.9,0,'1 glass',350],
+['Chocolate milkshake',105,2.5,'1 glass',400],
+['Hot chocolate',100,3.6,'1 cup',250],
+['Black coffee',2.1,0.1,'1 cup',240],
+['Green tea',0.8,0,'1 cup',240],
+['Doodh patti (strong milk tea)',75,2.5,'1 cup',200],
+['Three milk cake',277.8,5.6,'1 slice',90],
+['Chocolate cake',350,5,'1 slice',100],
+['Cheesecake',333.3,5.8,'1 slice',120],
+['Brownie',400,5.7,'1 piece',70],
+['Cupcake',375,3.8,'1 cupcake',80],
+['Cream pastry',366.7,4.4,'1 pastry',90],
+['Croissant',415.4,7.7,'1 croissant',65],
+['Doughnut, glazed',400,4.6,'1 doughnut',65],
+['Cookie, large',440,4,'1 cookie',50],
+['Chocolate bar, small',511.1,6.7,'1 bar',45],
+['Rasmalai',257.1,8.6,'1 piece',70],
+['Gajar ka halwa',320,4,'1 serving',100],
+['Kulfi',250,5,'1 piece',80],
+['Rabri',250,7,'1 bowl',100],
+['Shahi tukray',400,6,'1 serving',100],
+['Custard',100,2.7,'1 bowl',150],
+['Fruit trifle',146.7,2.7,'1 bowl',150],
+['Mutton biryani',214.3,10,'1 plate',350],
+['Chicken cutlet',225,15,'1 piece',80],
+['Kofta curry',152,8,'1 bowl',250],
+['Chicken white karahi',208,13.6,'1 serving',250],
+['Butter chicken',192,12,'1 serving',250],
+['Chicken tikka masala',180,12.8,'1 serving',250],
+['Daal makhani',150,5,'1 bowl',200],
+['Chicken jalfrezi',160,12,'1 serving',250]
 ];
 function toFDB(f){
   var g = f[3];
@@ -575,7 +696,7 @@ function fRes(){
     var t = q.split(/\s+/);
     var m = [];
     allFoods().forEach(function(f,i){ var n = f[0].toLowerCase(); if(t.every(function(w){ return n.indexOf(w) >= 0; })) m.push('<button data-fi="' + i + '">' + esc(f[0]) + (f[5] ? ' (my food)' : '') + '</button>'); });
-    h = m.slice(0,10).join('') || '<span class="tip">No match. Try another word, or use Other food above.</span>';
+    h = m.slice(0,15).join('') || '<span class="tip">No match. Try another word, or use Other food above.</span>';
   }
   $('fres').innerHTML = h;
 }
@@ -661,7 +782,7 @@ function backupLoad(file){
       if(!confirm('Replace everything in the app with this backup?')) return;
       var d = def();
       d.settings = Object.assign(d.settings, o.settings || {}); d.days = o.days; d.updated = Date.now();
-      d.profile = o.profile; d.foods = o.foods; d.meals = o.meals; d.archive = o.archive; d.fv = o.fv;
+      d.profile = o.profile; d.foods = o.foods; d.meals = o.meals; d.archive = o.archive; d.coach = o.coach; d.coachLast = o.coachLast; d.fv = o.fv;
       S = d; save(); buildChips(); render(); alert('Backup restored.');
     }catch(e){ alert('That file is not a valid backup.'); }
   };
@@ -727,11 +848,153 @@ function initInstall(){
   if(!isStandalone() && !seen) showInstall();
 }
 
+var GRAMS = {'Flatbread (roti), 1':42,'Flatbread (roti), half':21,'Roti, 1':42,'Egg, 1 whole':50,'Salad, cucumber and carrot':100,'Salad bowl':100,'Banana':120,'Apple':180,'Boiled chickpeas, 1 cup':165,'Vegetable curry, small':100,'Peas and chickpea curry, 1 bowl':200,'Boiled rice, half plate':170,'Cooked rice, 1 cup':160,'Whey protein with milk':280,'Whey protein with water':30,'Milk tea with sugar':200,'Milk tea, powdered milk':200,'Sugar, 1 tbsp':12,'Salted caramel cappuccino':350,'Pina colada, 1 glass':300,'Donut, a few bites':30,'Paratha, plain, 1':80,'Naan, plain, 1':90,'Pulao, 1 plate':300,'Biryani, 1 plate':350,'Lentil curry (daal), 1 bowl':200,'Chickpea curry, 1 bowl':200,'Vegetable curry, 1 bowl':200,'Chicken curry, 1 bowl':250,'Beef or mutton curry, 1 bowl':250,'Omelette, 2 eggs':120,'Milk, 1 glass':250,'Coffee with milk and sugar':250,'Oatmeal, 1 bowl':250,'Bread slice':30,'Peanut butter, 1 tbsp':16,'Biscuits, 2':20,'Samosa, 1':70,'Fries, medium':120,'Burger':200,'Pizza slice':105,'Soft drink, 1 can':330,'Fruit juice, 1 glass':250};
+function guessGrams(n){
+  if(GRAMS[n]) return GRAMS[n];
+  var m = /(\d+(?:\.\d+)?)\s*g\b/.exec(n); if(m) return Number(m[1]);
+  for(var i = 0; i < FDB.length; i++){ if(FDB[i][0] === n) return FDB[i][4]; }
+  return 0;
+}
+function normItem(it){
+  if(it.bg && it.u === 'g') return;
+  var g = guessGrams(it.n); if(!(g > 0)) return;
+  var m = it.bg ? it.g : 1;
+  if(!it.bg){ it.bk = it.k; it.bp = it.p; }
+  it.bg = g; it.g = Math.round(g*m*10)/10; it.u = 'g';
+}
+function winDays(n, back){
+  var out = [], t = new Date();
+  for(var i = n-1; i >= 0; i--) out.push(new Date(t.getFullYear(), t.getMonth(), t.getDate() - i - back));
+  return out;
+}
+function curWeek(){
+  var t = new Date(), d = new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay()+6)%7)), out = [];
+  for(var i = 0; i < 7; i++) out.push(new Date(d.getFullYear(), d.getMonth(), d.getDate()+i));
+  return out;
+}
+function streak(){
+  var t = new Date(), c = 0, i = 0, has = function(d){ return getDay(key(d)).items.length > 0; };
+  if(!has(t)) i = 1;
+  for(; i < 400; i++){
+    if(has(new Date(t.getFullYear(), t.getMonth(), t.getDate() - i))) c++; else break;
+  }
+  return c;
+}
+function scoreFor(days){
+  var n = new Date(), today = new Date(n.getFullYear(), n.getMonth(), n.getDate()), el = 0, lg = 0, ok = 0, pg = 0, gy = 0;
+  days.forEach(function(dt){
+    if(dt > today) return;
+    el++; var dd = getDay(key(dt)); if(dd.gym) gy++;
+    if(dd.items.length){ lg++; if(sum(dd,'k') <= target(dd)) ok++; if(sum(dd,'p') >= S.settings.protein*0.9) pg++; }
+  });
+  if(!el) return {s: 0};
+  var s = 40*lg/el + (lg ? 30*ok/lg + 20*pg/lg : 0) + 10*Math.min(1, gy/Math.max(1, 5*el/7));
+  return {s: Math.round(s)};
+}
+function hiLine(){
+  var p = [], st = streak();
+  if(S.profile && S.profile.name) p.push('Hi, ' + S.profile.name);
+  if(st > 0) p.push(st + '-day streak');
+  p.push('Week score ' + scoreFor(curWeek()).s);
+  return p.join(' · ');
+}
+
+var sugList = [];
+function sugBuild(){
+  var day = getDay(key(cur)), R = target(day) - sum(day,'k'), P = S.settings.protein - sum(day,'p');
+  var h = '<h2>What can I eat?</h2><p class="tip">Left today: ' + fmt(Math.max(0,R)) + ' kcal and ' + fmt(Math.max(0,P)) + ' g protein.</p>';
+  sugList = [];
+  if(R < 60){ $('sugBody').innerHTML = h + '<p>You are at your budget for today. If you are hungry, have tea without sugar, cucumber or a salad.</p>'; return; }
+  var list = (S.foods || FOODS).filter(function(f){ return f[1] >= 30 && f[1] <= R; });
+  var single = list.slice().sort(function(a,b){ return P > 0 ? b[2]/b[1] - a[2]/a[1] : a[1] - b[1]; }).slice(0,6);
+  single.forEach(function(f){ sugList.push([f]); });
+  var pool = list.slice().sort(function(a,b){ return b[2] - a[2]; }).slice(0,10), combos = [], i, j;
+  for(i = 0; i < pool.length; i++) for(j = i+1; j < pool.length; j++) if(pool[i][1] + pool[j][1] <= R) combos.push([pool[i], pool[j]]);
+  combos.sort(function(a,b){ return (b[0][2]+b[1][2]) - (a[0][2]+a[1][2]); });
+  var nS = sugList.length;
+  if(P > 0) combos.slice(0,3).forEach(function(c){ sugList.push(c); });
+  var chips = function(a, b){
+    var o = '';
+    for(var q = a; q < b; q++){
+      var e = sugList[q], k = 0, pr = 0;
+      e.forEach(function(f){ k += f[1]; pr += f[2]; });
+      o += '<button data-sg="' + q + '">' + e.map(function(f){ return esc(f[0]); }).join(' + ') + '<span>' + fmt(k) + ' kcal · ' + fmt(pr) + ' g</span></button>';
+    }
+    return o;
+  };
+  h += '<h2 style="margin-top:10px">' + (P > 0 ? 'Best for your protein' : 'Light options') + '</h2><div class="chips">' + (nS ? chips(0, nS) : '<span class="tip">Nothing in your list fits. Try the Calculate a food card.</span>') + '</div>';
+  if(sugList.length > nS) h += '<h2 style="margin-top:10px">Two-food combos</h2><div class="chips">' + chips(nS, sugList.length) + '</div>';
+  $('sugBody').innerHTML = h + '<p class="tip">Tap to add to today. Amounts are the default sizes of your buttons.</p>';
+}
+
+function coachGoal(){
+  if(S.coach) return S.coach;
+  if(S.profile) return {goal: S.profile.goal, rate: S.profile.goal === 'lose' ? S.profile.rate : S.profile.goal === 'gain' ? 0.25 : 0};
+  return {goal: 'lose', rate: 0.5};
+}
+function wCount(days){ return days.filter(function(d){ return getDay(key(d)).w > 0; }).length; }
+function coachRender(){
+  var cg = coachGoal(), a = winDays(7,0), b = winDays(7,7), wa = avgW(a), wb = avgW(b);
+  var logged = a.filter(function(d){ return getDay(key(d)).items.length > 0; }).length, kc = 0;
+  a.forEach(function(d){ kc += sum(getDay(key(d)),'k'); });
+  var avgK = logged ? kc/logged : 0, bud = S.settings.week/7, msg, apply = null;
+  var gl = cg.goal === 'lose' ? 'lose ' + cg.rate + ' kg a week' : cg.goal === 'gain' ? 'gain ' + cg.rate + ' kg a week' : 'stay at your weight';
+  var todayK = key(new Date());
+  if(S.coachLast && (new Date(todayK) - new Date(S.coachLast))/864e5 < 7){
+    msg = 'Budget updated on ' + S.coachLast + '. Give it a full week before the next check.';
+  } else if(logged >= 5 && avgK > bud*1.1){
+    msg = 'You averaged ' + fmt(avgK) + ' kcal a day against a budget of ' + fmt(bud) + '. Stay on budget first, then the weight trend will tell us if the budget is right.';
+  } else if(wCount(a) < 3 || wCount(b) < 3 || logged < 5){
+    msg = 'Not enough data yet. Log your weight on at least 3 mornings a week and your food on 5 or more days, for two weeks in a row.';
+  } else {
+    var actual = wa - wb, t = cg.goal === 'lose' ? -cg.rate : cg.goal === 'gain' ? cg.rate : 0, diff = actual - t;
+    var info = 'Average weight ' + wa.toFixed(1) + ' kg this week vs ' + wb.toFixed(1) + ' kg last week (' + (actual >= 0 ? '+' : '−') + Math.abs(actual).toFixed(1) + ' kg). Goal: ' + gl + '. ';
+    if(Math.abs(diff) <= 0.2) msg = info + 'You are on track. Keep your budget as it is.';
+    else {
+      var adj = Math.min(200, Math.max(50, Math.round(Math.abs(diff)*1100/50)*50)), less = diff > 0;
+      var floor = S.profile && S.profile.sex === 'f' ? 1200 : 1500, cur0 = S.settings.normal, nn = less ? Math.max(floor, cur0 - adj) : cur0 + adj;
+      if(nn === cur0) msg = info + 'Your budget is already near the safe minimum, so more calories cut is not a good idea. Add walking, or choose a slower goal.';
+      else { apply = {n: nn, d: nn - cur0}; msg = info + (less ? 'Progress is slower than your goal. ' : 'Progress is faster than your goal. ') + 'Suggestion: ' + (less ? 'lower' : 'raise') + ' your daily budget by ' + Math.abs(nn - cur0) + ' kcal to ' + fmt(nn) + '.'; }
+    }
+  }
+  var goals = [['lose',0.5,'Lose 0.5'],['lose',0.25,'Lose 0.25'],['maintain',0,'Maintain'],['gain',0.25,'Gain 0.25']];
+  $('coachBody').innerHTML = '<p style="margin:0 0 10px">' + msg + '</p>' + (apply ? '<div class="row"><button class="btn" data-apply="1" style="flex:1">Apply new budget</button></div>' : '') +
+    '<h2 style="margin-top:12px">Coach goal (kg a week)</h2><div class="chips">' + goals.map(function(g,i){ return chip(cg.goal === g[0] && +cg.rate === g[1], 'data-cg="' + i + '"', g[2]); }).join('') + '</div>';
+  coachApply = apply;
+}
+var coachApply = null;
+
+function renderExtras(){
+  $('hi').textContent = hiLine();
+  coachRender();
+  if(!$('sugCard').hidden) sugBuild();
+}
+function initExtras(){
+  $('sugBtn').addEventListener('click', function(){
+    $('sugCard').hidden = !$('sugCard').hidden;
+    if(!$('sugCard').hidden) sugBuild();
+  });
+  $('sugBody').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    var en = sugList[Number(b.getAttribute('data-sg'))]; if(!en) return;
+    en.slice().forEach(function(f){ addItem(f[0], f[1], f[2], f[3]); });
+  });
+  $('coachBody').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    var c = b.getAttribute('data-cg');
+    if(c !== null){ var g = [['lose',0.5],['lose',0.25],['maintain',0],['gain',0.25]][Number(c)]; S.coach = {goal: g[0], rate: g[1]}; save(); render(); return; }
+    if(b.getAttribute('data-apply') && coachApply){
+      S.settings.normal = coachApply.n; S.settings.week = S.settings.week + coachApply.d*7; S.coachLast = key(new Date()); save(); render(); toast('Budget updated');
+    }
+  });
+}
+
 (function init(){
   initOb();
   initCalc();
   initFeat();
   initInstall();
+  initExtras();
   var lpT = null, lpFired = false;
   function lpClear(){ clearTimeout(lpT); lpT = null; }
   $('chips').addEventListener('pointerdown', function(e){
@@ -760,8 +1023,8 @@ function initInstall(){
   $('add').addEventListener('click', function(){
     var n = $('cn').value.trim() || 'Other food', k = $('ck').value;
     if(!k){ $('ck').focus(); return; }
-    addItem(n, k, $('cp').value);
-    $('cn').value = ''; $('ck').value = ''; $('cp').value = '';
+    addItem(n, k, $('cp').value, Number($('cg').value) || 0);
+    $('cn').value = ''; $('ck').value = ''; $('cp').value = ''; $('cg').value = '';
   });
   $('list').addEventListener('click', function(e){
     var b = e.target.closest('button'); if(!b) return;
