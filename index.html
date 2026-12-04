@@ -10,27 +10,27 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" href="apple-touch-icon.png" type="image/png">
 <meta name="apple-mobile-web-app-title" content="Kcal Budget">
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#eef2ef;--card:#ffffff;--ink:#14211c;--mute:#5b6b64;--line:#d5dfd9;
-  --accent:#0f766e;--accent-soft:#cfe9e4;--seg2:#5aa59c;--over:#b42318;--flex:#a8650c;
+  --bg:#f2f1ed;--card:#ffffff;--ink:#0f1211;--mute:#6a6f6b;--line:#e6e4dd;
+  --accent:#0f1211;--accent-soft:#ecebe4;--seg2:#8a908b;--over:#c2371f;--flex:#b26a00;--on-accent:#ffffff;
   box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#0f1714;--card:#18231f;--ink:#e6eeea;--mute:#93a69d;--line:#2b3a34;
-    --accent:#4fc3b4;--accent-soft:#1f3b36;--seg2:#2f8a7e;--over:#ff8a7a;--flex:#f0b255;color-scheme:dark;
+    --bg:#0b0c0b;--card:#151716;--ink:#edefea;--mute:#8c928d;--line:#242725;
+    --accent:#c6f04b;--accent-soft:#1f2320;--seg2:#7fa32b;--over:#ff8f7b;--flex:#f2b654;--on-accent:#0b0c0b;color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#0f1714;--card:#18231f;--ink:#e6eeea;--mute:#93a69d;--line:#2b3a34;
-  --accent:#4fc3b4;--accent-soft:#1f3b36;--seg2:#2f8a7e;--over:#ff8a7a;--flex:#f0b255;color-scheme:dark;
+  --bg:#0b0c0b;--card:#151716;--ink:#edefea;--mute:#8c928d;--line:#242725;
+  --accent:#c6f04b;--accent-soft:#1f2320;--seg2:#7fa32b;--over:#ff8f7b;--flex:#f2b654;--on-accent:#0b0c0b;color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:inherit}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.45}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.45}
 main{max-width:520px;margin:0 auto;padding:14px 14px 40px}
 h2{font-size:15px;font-weight:600;margin:0 0 8px;color:var(--mute)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
@@ -39,7 +39,7 @@ h2{font-size:15px;font-weight:600;margin:0 0 8px;color:var(--mute)}
 .nav .date{font-weight:800;font-size:20px;text-align:center;flex:1}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
 .seg button{flex:1;padding:10px;border:0;background:transparent;color:var(--mute);font:inherit;font-weight:600}
-.seg button.on{background:var(--accent);color:#fff}
+.seg button.on{background:var(--accent);color:var(--on-accent)}
 .seg button.on.flexon{background:var(--flex)}
 .left{font-size:44px;font-weight:800;line-height:1;letter-spacing:-0.02em}
 .left small{font-size:16px;font-weight:600;color:var(--mute);margin-left:6px;letter-spacing:0}
@@ -59,7 +59,7 @@ h2{font-size:15px;font-weight:600;margin:0 0 8px;color:var(--mute)}
 input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
 .row input{flex:1}
 .row input.n{max-width:84px}
-.btn{border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-weight:600;padding:10px 16px}
+.btn{border:0;border-radius:10px;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:600;padding:10px 16px}
 .btn.ghost{background:transparent;color:var(--over);border:1px solid var(--line)}
 ul{list-style:none;margin:0;padding:0}
 li{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
@@ -84,17 +84,42 @@ details summary{font-weight:600;color:var(--mute);cursor:pointer}
 .st span{display:block;color:var(--mute);font-size:13px}
 .st b{font-size:20px}
 .btn.ghost2{background:transparent;color:var(--ink);border:1px solid var(--line)}
-.btn.done{background:var(--accent);color:#fff;border:1px solid var(--accent)}
+.btn.done{background:var(--accent);color:var(--on-accent);border:1px solid var(--accent)}
 .ob{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:20;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px 40px}
 .obi{max-width:520px;margin:0 auto}
 .obi h1{font-size:26px;margin:0 0 6px}
-.chips button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-.chips button.on span{color:#fff}
+.chips button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.chips button.on span{color:var(--on-accent)}
 .chips button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 li input[type=checkbox]{width:20px;height:20px;flex:none}
 li.it{flex-wrap:wrap}
 li .sub{flex-basis:100%;display:flex;align-items:center;gap:8px;padding-left:28px;color:var(--mute);font-size:14px}
 li .amt{width:84px;padding:6px 8px}
+body{letter-spacing:-0.005em}
+main{padding-top:18px}
+.card{border-radius:24px;padding:18px}
+h2{text-transform:uppercase;letter-spacing:.08em;font-size:12px;font-weight:800}
+.seg{border:0;background:var(--accent-soft);border-radius:999px;padding:4px}
+.seg button{border-radius:999px;font-weight:700}
+.nav button{border-radius:50%;border:0;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.btn{border-radius:999px;font-weight:700}
+input{border-radius:14px;background:var(--bg)}
+.chips button{border-radius:999px;background:var(--bg);border:0;font-weight:600}
+#chips{display:block}
+.crow{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.crow::-webkit-scrollbar{display:none}
+.crow button{flex:none;white-space:nowrap}
+.hero{display:grid;grid-template-columns:116px 1fr;gap:16px;align-items:center}
+.ringbox{position:relative;width:116px;height:116px}
+.ringbox svg{width:100%;height:100%;transform:rotate(-90deg)}
+.rb{fill:none;stroke:var(--accent-soft);stroke-width:11}
+.rf{fill:none;stroke:var(--accent);stroke-width:11;stroke-linecap:round;stroke-dasharray:327;stroke-dashoffset:327;transition:stroke-dashoffset .5s ease}
+.rf.over{stroke:var(--over)}
+.rc{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;font-size:20px}
+.hero .left{font-size:34px}
+.hero .prot{grid-column:1/-1}
+#bar{display:none}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);transform:translateX(-50%);background:var(--accent);color:var(--on-accent);padding:11px 18px;border-radius:999px;font-weight:700;font-size:14px;z-index:40;max-width:90%;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.22)}
 </style>
 </head>
 <body>
@@ -113,11 +138,14 @@ li .amt{width:84px;padding:6px 8px}
     <button id="tFlex">Flex day</button>
   </div>
 
-  <section class="card">
-    <div class="left" id="left"></div>
-    <div class="bar" id="bar"></div>
-    <div class="meta"><span id="used"></span><span id="target"></span></div>
-    <div style="margin-top:14px">
+  <section class="card hero">
+    <div class="ringbox"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="rb" cx="60" cy="60" r="52"/><circle class="rf" id="rf" cx="60" cy="60" r="52"/></svg><div class="rc" id="rpct"></div></div>
+    <div>
+      <div class="left" id="left"></div>
+      <div class="bar" id="bar"></div>
+      <div class="meta" style="margin-top:6px"><span id="used"></span><span id="target"></span></div>
+    </div>
+    <div class="prot">
       <div class="meta"><span>Protein</span><span id="ptxt"></span></div>
       <div class="pbar"><b id="pfill"></b></div>
     </div>
@@ -131,7 +159,7 @@ li .amt{width:84px;padding:6px 8px}
   <section class="card">
     <h2>Tap to add what you ate</h2>
     <div class="chips" id="chips"></div>
-    <p class="tip">Tap to add. Press and hold a button to remove it from your list.</p>
+    <p class="tip">Swipe each row sideways. Tap to add, press and hold to remove.</p>
     <div class="row">
       <input id="cn" placeholder="Other food" aria-label="Food name">
       <input id="ck" class="n" type="number" inputmode="numeric" placeholder="kcal" aria-label="Calories">
@@ -204,6 +232,7 @@ li .amt{width:84px;padding:6px 8px}
   </div>
 </main>
 
+<div id="toast" class="toast" hidden></div>
 <div id="ob" class="ob" hidden><div class="obi" id="obBody"></div></div>
 <div id="inst" class="ob" hidden style="z-index:30"><div class="obi" id="instBody"></div></div>
 <script>
@@ -269,6 +298,10 @@ function render(){
   $('bar').innerHTML = segs;
   $('used').textContent = fmt(kcal) + ' eaten';
   $('target').textContent = 'budget ' + fmt(tgt);
+  var pct = tgt > 0 ? kcal/tgt : 0;
+  $('rf').style.strokeDashoffset = 327 * (1 - Math.min(1, pct));
+  $('rf').setAttribute('class', 'rf' + (over ? ' over' : ''));
+  $('rpct').textContent = Math.round(pct*100) + '%';
   $('ptxt').textContent = fmt(prot) + ' / ' + fmt(S.settings.protein) + ' g';
   $('pfill').style.width = Math.min(100, prot/Math.max(1,S.settings.protein)*100) + '%';
 
@@ -310,11 +343,14 @@ function render(){
   $('sW').value = S.settings.week; $('sP').value = S.settings.protein;
 }
 
+var toastT = null;
+function toast(t){ var el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(function(){ el.hidden = true; }, 1800); }
 function addItem(n,k,p,g){
   var day = ensure(key(cur)), it = {n: n, k: Number(k) || 0, p: Number(p) || 0};
   if(g > 0){ it.u = 'g'; it.g = g; it.bg = g; } else { it.u = '×'; it.g = 1; it.bg = 1; }
   it.bk = it.k; it.bp = it.p;
   day.items.push(it); save(); render();
+  toast('Added to your log: ' + n + ' · ' + Math.round(it.k) + ' kcal');
 }
 
 var view = 'today', rMode = 'week', rOff = 0;
@@ -378,8 +414,12 @@ var ACTS = [[1.2,'Mostly sitting, little exercise'],[1.375,'Light: walking or ex
 var OB = null;
 
 function buildChips(){
-  var c = '';
-  (S.foods || FOODS).forEach(function(f,i){ c += '<button data-f="' + i + '">' + esc(f[0]) + (f[3] ? ' · ' + f[3] + ' g' : '') + '<span>' + f[1] + '</span></button>'; });
+  var list = S.foods || FOODS, c = '', n = 6;
+  list.forEach(function(f,i){
+    if(i % n === 0) c += '<div class="crow">';
+    c += '<button data-f="' + i + '">' + esc(f[0]) + (f[3] ? ' · ' + f[3] + ' g' : '') + '<span>' + f[1] + '</span></button>';
+    if(i % n === n-1 || i === list.length-1) c += '</div>';
+  });
   $('chips').innerHTML = c;
 }
 function stBox(t,v){ return '<div class="st"><span>' + t + '</span><b>' + v + '</b></div>'; }
