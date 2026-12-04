@@ -205,7 +205,8 @@ li input[type=checkbox]{width:20px;height:20px;flex:none}
 <div id="inst" class="ob" hidden style="z-index:30"><div class="obi" id="instBody"></div></div>
 <script>
 var KEY = 'kcal-budget-v1';
-var FOODS = [
+var MY3 = [['Yogurt 250 g + 10 g sugar',185,10],['Boiled eggs, 210 g',325,26],['Homemade chicken, 200 g cooked',420,54]];
+var FOODS = MY3.concat([
   ['Flatbread (roti), 1',110,3],['Flatbread (roti), half',55,2],['Egg, 1 whole',70,6],
   ['Salad, cucumber and carrot',30,1],['Banana',105,1],
   ['Roasted chickpeas, 30 g',110,6],['Boiled chickpeas, 1 cup',270,15],['Peanuts, 30 g',170,8],
@@ -216,11 +217,16 @@ var FOODS = [
   ['Whey protein with milk',330,32],['Whey protein with water',120,24],
   ['Milk tea with sugar',130,3],['Milk tea, powdered milk',80,2],['Sugar, 1 tbsp',48,0],
   ['Salted caramel cappuccino',260,9],['Pina colada, 1 glass',400,2],['Donut, a few bites',120,1]
-];
+]);
 function def(){ return {settings:{normal:1900,flex:2600,protein:150,week:14000},days:{}}; }
 var S;
 function load(){
-  try{ var r = localStorage.getItem(KEY); if(r){ var o = JSON.parse(r); var d = def(); d.settings = Object.assign(d.settings, o.settings||{}); d.days = o.days||{}; d.updated = o.updated||0; d.profile = o.profile; d.foods = o.foods; d.meals = o.meals; return d; } }catch(e){}
+  try{ var r = localStorage.getItem(KEY); if(r){ var o = JSON.parse(r); var d = def(); d.settings = Object.assign(d.settings, o.settings||{}); d.days = o.days||{}; d.updated = o.updated||0; d.profile = o.profile; d.foods = o.foods; d.meals = o.meals; d.fv = o.fv || 0;
+      if(d.fv < 2){
+        if(d.foods){ var have = d.foods.map(function(f){ return f[0]; }); d.foods = MY3.filter(function(f){ return have.indexOf(f[0]) < 0; }).concat(d.foods); }
+        d.fv = 2;
+      }
+      return d; } }catch(e){}
   return def();
 }
 function save(){
@@ -591,7 +597,7 @@ function backupLoad(file){
       if(!confirm('Replace everything in the app with this backup?')) return;
       var d = def();
       d.settings = Object.assign(d.settings, o.settings || {}); d.days = o.days; d.updated = Date.now();
-      d.profile = o.profile; d.foods = o.foods; d.meals = o.meals;
+      d.profile = o.profile; d.foods = o.foods; d.meals = o.meals; d.fv = o.fv;
       S = d; save(); buildChips(); render(); alert('Backup restored.');
     }catch(e){ alert('That file is not a valid backup.'); }
   };
