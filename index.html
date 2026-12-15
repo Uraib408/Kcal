@@ -139,6 +139,18 @@ button:active{transform:scale(.96)}
 .cf{position:fixed;left:50%;top:42%;width:9px;height:9px;border-radius:2px;z-index:50;pointer-events:none;animation:cfly 1.1s ease-out forwards}
 @keyframes cfly{to{transform:translate(var(--dx),var(--dy)) rotate(540deg);opacity:0}}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+:root[data-accent="green"]{--accent:#1f9d6b;--on-accent:#fff;--seg2:#1f9d6b}
+:root[data-accent="blue"]{--accent:#2f6df6;--on-accent:#fff;--seg2:#2f6df6}
+:root[data-accent="orange"]{--accent:#e8590c;--on-accent:#fff;--seg2:#e8590c}
+:root[data-accent="pink"]{--accent:#d6336c;--on-accent:#fff;--seg2:#d6336c}
+:root[data-accent="violet"]{--accent:#7048e8;--on-accent:#fff;--seg2:#7048e8}
+.sw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.tourcard{background:var(--card);border-radius:28px;padding:28px 22px;margin-top:18vh;text-align:center;animation:rise .5s ease both}
+.tourem{font-size:64px;animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.dots{display:flex;justify-content:center;gap:8px}
+.dots i{width:8px;height:8px;border-radius:50%;background:var(--accent-soft);transition:all .25s}
+.dots i.on{width:22px;border-radius:4px;background:var(--accent)}
 </style>
 </head>
 <body>
@@ -197,6 +209,7 @@ button:active{transform:scale(.96)}
       <div id="finfo"></div>
       <div class="chips" id="fmult" style="margin-top:8px"></div>
       <div class="row"><input id="fg" class="n" type="number" inputmode="numeric" placeholder="or grams" style="max-width:120px" aria-label="Amount in grams"><button class="btn" id="fadd" style="flex:1">Add to today</button></div>
+      <div class="chips" id="fmode" style="margin-top:8px" hidden></div>
       <div id="fout" style="font-weight:800;font-size:19px;margin-top:10px"></div>
     </div>
     <p class="tip">These are rough estimates for typical home and restaurant cooking. Oil, ghee, brand and portion size change the numbers a lot (restaurant and chain items can be off by 20% or more). For a closer estimate of your own recipe, ask Claude at claude.ai.</p>
@@ -238,9 +251,10 @@ button:active{transform:scale(.96)}
     <section class="card" id="rStats"></section>
     <section class="card"><h2>Weight</h2><div id="rChart"></div></section>
     <section class="card"><h2>Day by day (calories · protein)</h2><div id="rDays"></div></section>
-    <div class="row"><button class="btn" id="rShare" style="flex:1">Share summary on WhatsApp</button></div>
+    <div class="row"><button class="btn" id="rShare" style="flex:1">Share text</button><button class="btn" id="rCard" style="flex:1">Share image</button></div>
   </div>
   <div id="vSet" hidden>
+  <section class="card"><h2>Look</h2><div id="lookBody"></div></section>
   <section class="card">
     <details open>
       <summary>Budget settings</summary>
@@ -266,6 +280,7 @@ button:active{transform:scale(.96)}
 </nav>
 
 
+<div id="tour" class="ob" hidden style="z-index:25"><div class="obi" id="tourBody"></div></div>
 <div id="toast" class="toast" hidden></div>
 <div id="amt" class="sheet" hidden><div class="shbk" data-close="1"></div><div class="shbox" id="amtBody"></div></div>
 <div id="ob" class="ob" hidden><div class="obi" id="obBody"></div></div>
@@ -440,6 +455,7 @@ function renderReport(){
     '<p class="tip">Eaten '+fmt(kc)+' of '+fmt(budget)+' budget. Averages count only the days you logged food. Workout goal is 5 per week. Weekly score: 40 points for logging, 30 for staying on budget, 20 for protein, 10 for workouts.</p>';
   $('rChart').innerHTML = chartSvg(days);
   shareText = 'Kcal Budget · ' + $('rT').textContent + '\n' + (logged ? 'Average: ' + fmt(kc/logged) + ' kcal and ' + fmt(pr/logged) + ' g protein a day\n' : '') + 'Workouts: ' + gym + ' of ' + goalG + '\nWeight: ' + wtxt + '\nDays over budget: ' + over + ' of ' + logged;
+  lastRep = {range: $('rT').textContent, score: rMode === 'week' ? scoreFor(days).s : null, avgK: logged ? fmt(kc/logged) + ' kcal' : '–', avgP: logged ? fmt(pr/logged) + ' g' : '–', gym: gym + ' of ' + goalG, wtxt: wtxt, streak: streak() + ' days'};
   $('rDays').innerHTML = rows;
 }
 
@@ -551,7 +567,7 @@ function obNext(){
   S.settings = {normal: r.n, flex: r.f, week: r.wk, protein: r.pr};
   var foods = LIB.filter(function(f,i){ return OB.sel[i]; }).concat(OB.custom);
   S.foods = foods.length ? foods : undefined;
-  save(); $('ob').hidden = true; buildChips(); render();
+  save(); $('ob').hidden = true; buildChips(); render(); maybeTour();
 }
 function initOb(){
   $('obBody').addEventListener('click', function(e){
@@ -1247,15 +1263,16 @@ function fShow(){
   $('finfo').innerHTML = '<b>' + esc(f[0]) + '</b><br><span class="tip">' + (f[5] === 2 ? 'Your saved food: ' + Math.round(f[1]) + ' kcal and ' + Math.round(f[2]*10)/10 + ' g protein per portion.' : Math.round(f[1]*10)/10 + ' kcal and ' + Math.round(f[2]*10)/10 + ' g protein per 100 g. A regular serving (' + esc(f[3]) + ') is about ' + f[4] + ' g.') + '</span>';
   if(f[5] === 3){
     var b = dbBoth(f[0]);
-    $('finfo').innerHTML += '<div class="chips" style="margin-top:8px">' + chip(CM === 'home', 'data-cm="home"', 'Homemade' + (b ? ' <span>' + b[1] + ' kcal</span>' : '')) + chip(CM === 'rest', 'data-cm="rest"', 'Restaurant' + (b ? ' <span>' + b[3] + ' kcal</span>' : '')) + '</div><p class="tip" style="margin:6px 0 0">Calories per 100 g. Restaurant food is usually richer in oil, so it is the safer choice when unsure.</p>';
-  }
+    $('fmode').innerHTML = chip(CM === 'home', 'data-cm="home"', 'Homemade' + (b ? ' <span>' + b[1] + ' kcal</span>' : '')) + chip(CM === 'rest', 'data-cm="rest"', 'Restaurant' + (b ? ' <span>' + b[3] + ' kcal</span>' : ''));
+    $('fmode').hidden = false;
+  } else { $('fmode').hidden = true; }
   $('fg').hidden = f[5] === 2;
   $('fmult').innerHTML = [[0.5,'Half'],[1,'1 serving'],[1.5,'1½'],[2,'2 servings']].map(function(m){ return chip(Math.abs(CG - f[4]*m[0]) < 0.5, 'data-fm="' + m[0] + '"', m[1]); }).join('');
   $('fout').textContent = 'About ' + v.k + ' kcal · ' + v.p + ' g protein for ' + (f[5] === 2 ? (Math.round(CG)/100) + (CG === 100 ? ' portion' : ' portions') : Math.round(CG) + ' g');
 }
 function initCalc(){
   $('fq').addEventListener('input', fRes);
-  $('finfo').addEventListener('click', function(e){
+  $('fmode').addEventListener('click', function(e){
     var b = e.target.closest('button'); if(!b) return;
     var m = b.getAttribute('data-cm'); if(!m) return;
     CM = m; try{ localStorage.setItem('kcal-cm', m); }catch(x){}
@@ -1536,16 +1553,27 @@ function initExtras(){
 }
 
 var AM = null;
+var ALIAS = {'Yogurt':'Plain yoghurt','Boiled egg':'Boiled egg whole','Egg, 1 whole':'Boiled egg whole','Roti':'Whole wheat roti','Roti, 1':'Whole wheat roti','Flatbread (roti), 1':'Whole wheat roti','Flatbread (roti), half':'Whole wheat roti','Plain yogurt, 200 g':'Plain yoghurt'};
+function dbMatch(name){
+  var a = (ALIAS[name] || name).toLowerCase(), c = name.replace(/\s*\(.*?\)\s*$/, '').replace(/,.*$/, '').toLowerCase();
+  for(var i = 0; i < DB5.length; i++){ var d = DB5[i][0].toLowerCase(); if(d === a || d === c) return DB5[i]; }
+  return null;
+}
+function amModeChips(){
+  var r100 = Math.round(AM.f[1] / AM.base * 100);
+  return chip(AM.mode === 'home', 'data-amm="home"', 'Homemade <span>' + r100 + ' kcal</span>') + chip(AM.mode === 'rest', 'data-amm="rest"', 'Restaurant <span>' + AM.db[3] + ' kcal</span>');
+}
 function openAmt(i){
   var f = (S.foods || FOODS)[i]; if(!f) return;
   var g0 = f[3] || guessGrams(f[0]) || 0, u = g0 > 0 ? 'g' : '×', base = g0 > 0 ? g0 : 1;
   var pf = u === 'g' ? portionFor(f) : ['1 portion', 1], pg = u === 'g' ? (pf[1] || base) : 1;
-  AM = {f: f, base: base, u: u, pg: pg};
+  AM = {f: f, base: base, u: u, pg: pg, db: u === 'g' ? dbMatch(f[0]) : null, mode: 'home'};
+  if(AM.db){ try{ if(localStorage.getItem('kcal-cm') === 'rest') AM.mode = 'rest'; }catch(e){} }
   var cs = [[0.5,'Half'],[1,pf[0]],[1.5,'1½'],[2,'2']];
-  $('amtBody').innerHTML = '<h1 style="font-size:22px;margin:0 0 4px">' + foodIcon(f[0]) + ' ' + esc(f[0]) + '</h1>' +
-    '<h2 style="margin:10px 0 6px">Portion size</h2><div class="chips">' + cs.map(function(c){ return chip(false, 'data-am="' + c[0] + '"', c[1] + (u === 'g' ? ' <span>' + Math.round(pg*c[0]) + ' g</span>' : '')); }).join('') + '</div>' +
-    '<h2 style="margin:12px 0 6px">' + (u === 'g' ? 'Or weigh it' : 'Or type the amount') + '</h2>' +
+  $('amtBody').innerHTML = '<h1 style="font-size:22px;margin:0 0 8px">' + foodIcon(f[0]) + ' ' + esc(f[0]) + '</h1>' +
     '<div class="row" style="align-items:center"><input id="amV" type="number" step="any" inputmode="decimal" value="' + pg + '" style="flex:1;font-size:22px;font-weight:800" aria-label="Amount"><span style="font-weight:700;color:var(--mute)">' + (u === 'g' ? 'grams' : 'portions') + '</span></div>' +
+    (AM.db ? '<div class="chips" id="amMode" style="margin-top:10px">' + amModeChips() + '</div>' : '') +
+    '<div class="chips" style="margin-top:10px">' + cs.map(function(c){ return chip(false, 'data-am="' + c[0] + '"', c[1] + (u === 'g' ? ' <span>' + Math.round(pg*c[0]) + ' g</span>' : '')); }).join('') + '</div>' +
     (/egg/i.test(f[0]) ? '<p class="tip" style="margin:8px 0 0">Weigh eggs peeled. With the shell on, take off about 10%.</p>' : '') +
     (u === 'g' ? '' : '<p class="tip" style="margin:8px 0 0">This food has no weight saved. Add it again from Other food with a weight to use grams.</p>') +
     '<p id="amOut" style="font-weight:800;font-size:18px;margin:12px 0 0"></p>' +
@@ -1554,8 +1582,9 @@ function openAmt(i){
   var inp = $('amV'); inp.focus(); inp.select();
 }
 function amVals(){
-  var v = parseFloat($('amV').value), r = v > 0 ? v / AM.base : 0;
-  return {v: v, k: Math.round(AM.f[1]*r), p: Math.round(AM.f[2]*r*10)/10};
+  var v = parseFloat($('amV').value), r = v > 0 ? v / AM.base : 0, k, p;
+  if(AM.mode === 'rest' && AM.db && v > 0){ k = AM.db[3]*v/100; p = AM.db[4]*v/100; } else { k = AM.f[1]*r; p = AM.f[2]*r; }
+  return {v: v, k: Math.round(k), p: Math.round(p*10)/10};
 }
 function amUpdate(){
   var a = amVals(); $('amOut').textContent = a.v > 0 ? 'About ' + a.k + ' kcal · ' + a.p + ' g protein' : 'Enter an amount';
@@ -1565,11 +1594,13 @@ function initAmt(){
   $('amt').addEventListener('click', function(e){
     var b = e.target.closest('button,[data-close]'); if(!b) return;
     if(b.getAttribute('data-close')){ $('amt').hidden = true; return; }
+    var mm = b.getAttribute('data-amm');
+    if(mm){ AM.mode = mm; try{ localStorage.setItem('kcal-cm', mm); }catch(x){} $('amMode').innerHTML = amModeChips(); amUpdate(); return; }
     var m = b.getAttribute('data-am');
     if(m !== null){ $('amV').value = Math.round(AM.pg * Number(m) * 10) / 10; amUpdate(); return; }
     if(b.id === 'amAdd'){
       var a = amVals(); if(!(a.v > 0)) return;
-      $('amt').hidden = true; addItem(AM.f[0], a.k, a.p, a.v, AM.u);
+      $('amt').hidden = true; addItem(AM.f[0] + (AM.db && AM.mode === 'rest' ? ' (restaurant)' : ''), a.k, a.p, a.v, AM.u);
     }
   });
   $('amt').addEventListener('input', amUpdate);
@@ -1626,12 +1657,94 @@ function setView(v){
   window.scrollTo(0, 0); render();
 }
 
+var ACCENTS = [['ink','Default',''],['green','Green','#1f9d6b'],['blue','Blue','#2f6df6'],['orange','Orange','#e8590c'],['pink','Pink','#d6336c'],['violet','Violet','#7048e8']];
+function lsGet(k, d){ try{ var v = localStorage.getItem(k); return v === null ? d : v; }catch(e){ return d; } }
+function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
+function applyLook(){
+  var r = document.documentElement, th = lsGet('kcal-theme', 'auto'), ac = lsGet('kcal-accent', 'ink');
+  if(th === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', th);
+  if(ac === 'ink') r.removeAttribute('data-accent'); else r.setAttribute('data-accent', ac);
+}
+function renderLook(){
+  var th = lsGet('kcal-theme', 'auto'), ac = lsGet('kcal-accent', 'ink');
+  $('lookBody').innerHTML = '<h2 style="margin:0 0 6px">Theme</h2><div class="chips">' +
+    [['auto','Auto'],['light','Light'],['dark','Dark']].map(function(t){ return chip(th === t[0], 'data-th="' + t[0] + '"', t[1]); }).join('') + '</div>' +
+    '<h2 style="margin:14px 0 6px">Accent color</h2><div class="chips">' +
+    ACCENTS.map(function(a){ return chip(ac === a[0], 'data-ac="' + a[0] + '"', (a[2] ? '<i class="sw" style="background:' + a[2] + '"></i>' : '<i class="sw" style="background:linear-gradient(135deg,#0f1211 50%,#c6f04b 50%)"></i>') + a[1]); }).join('') + '</div>' +
+    '<div class="row" style="margin-top:14px"><button class="btn ghost2" data-tour="1" style="flex:1">Replay welcome tour</button></div>';
+}
+var TOUR = [['🎯','Welcome to Kcal Budget','Your calorie budget, protein, weight and workouts in one place. Here is a 20-second tour.'],['🍽️','Log food by weight','Tap a food, type the grams, and pick Homemade or Restaurant. Calories and protein fill in by themselves.'],['🔥','Watch your ring','The ring shows the calories you have left today. Your streak and weekly score sit just under the date.'],['⚖️','Weigh every morning','Log your weight in the Daily check-in. The weekly coach uses it to keep your budget right.']];
+var tourI = 0;
+function showTour(){ tourI = 0; $('tour').hidden = false; tourRender(); }
+function tourRender(){
+  var t = TOUR[tourI], last = tourI === TOUR.length - 1;
+  $('tourBody').innerHTML = '<div class="tourcard"><div class="tourem">' + t[0] + '</div><h1 style="font-size:26px;margin:8px 0">' + t[1] + '</h1><p style="color:var(--mute);margin:0 0 18px">' + t[2] + '</p>' +
+    '<div class="dots">' + TOUR.map(function(x,i){ return '<i class="' + (i === tourI ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+    '<div class="row" style="margin-top:18px"><button class="btn ghost2" data-tskip="1">Skip</button><button class="btn" data-tnext="1" style="flex:1">' + (last ? 'Let us go' : 'Next') + '</button></div></div>';
+}
+function tourEnd(){ lsSet('kcal-tour', '1'); $('tour').hidden = true; }
+function maybeTour(){
+  if(lsGet('kcal-tour', '') === '1') return;
+  if(!S.profile && Object.keys(S.days).length){ lsSet('kcal-tour', '1'); return; }
+  if(!$('ob').hidden || !$('inst').hidden) return;
+  showTour();
+}
+var lastRep = null;
+function shareCard(){
+  var r = lastRep; if(!r) return;
+  var c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+  var x = c.getContext('2d'); if(!x) return;
+  var F = "'Manrope', 'Helvetica Neue', Arial, sans-serif", lime = '#c6f04b';
+  var g = x.createLinearGradient(0, 0, 0, 1350); g.addColorStop(0, '#0b0c0b'); g.addColorStop(1, '#1b2012');
+  x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+  x.fillStyle = lime; x.font = '800 40px ' + F; x.fillText('KCAL BUDGET', 80, 120);
+  x.fillStyle = '#edefea'; x.font = '800 64px ' + F; x.fillText(r.range, 80, 210);
+  if(r.score !== null){
+    x.lineWidth = 34; x.lineCap = 'round'; x.strokeStyle = '#242725'; x.beginPath(); x.arc(540, 480, 190, 0, Math.PI*2); x.stroke();
+    x.strokeStyle = lime; x.beginPath(); x.arc(540, 480, 190, -Math.PI/2, -Math.PI/2 + Math.PI*2*Math.min(1, r.score/100)); x.stroke();
+    x.fillStyle = '#edefea'; x.textAlign = 'center'; x.font = '800 150px ' + F; x.fillText(String(r.score), 540, 520);
+    x.fillStyle = '#8c928d'; x.font = '700 30px ' + F; x.fillText('WEEKLY SCORE', 540, 575); x.textAlign = 'left';
+  }
+  var rows = [['Avg calories a day', r.avgK], ['Avg protein a day', r.avgP], ['Workouts', r.gym], ['Weight', r.wtxt], ['Logging streak', r.streak]], y = 790;
+  rows.forEach(function(row){
+    x.fillStyle = '#8c928d'; x.font = '600 40px ' + F; x.fillText(row[0], 80, y);
+    x.fillStyle = '#edefea'; x.font = '800 46px ' + F; x.textAlign = 'right'; x.fillText(row[1], 1000, y); x.textAlign = 'left';
+    x.strokeStyle = '#242725'; x.lineWidth = 3; x.beginPath(); x.moveTo(80, y + 30); x.lineTo(1000, y + 30); x.stroke();
+    y += 100;
+  });
+  x.fillStyle = '#8c928d'; x.font = '600 34px ' + F; x.fillText('Tracked with Kcal Budget', 80, 1290);
+  c.toBlob(function(b){
+    if(!b) return;
+    var f = null; try{ f = new File([b], 'kcal-week.png', {type: 'image/png'}); }catch(e){}
+    if(f && navigator.canShare && navigator.canShare({files: [f]})){ navigator.share({files: [f], title: 'My week'}).catch(function(){}); }
+    else { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'kcal-week.png'; document.body.appendChild(a); a.click(); a.remove(); }
+  }, 'image/png');
+}
+function initLook(){
+  applyLook(); renderLook();
+  $('lookBody').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    if(b.getAttribute('data-th')) lsSet('kcal-theme', b.getAttribute('data-th'));
+    else if(b.getAttribute('data-ac')) lsSet('kcal-accent', b.getAttribute('data-ac'));
+    else if(b.getAttribute('data-tour')){ showTour(); return; }
+    applyLook(); renderLook();
+  });
+  $('tourBody').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    if(b.getAttribute('data-tskip')) tourEnd();
+    else if(b.getAttribute('data-tnext')){ if(tourI >= TOUR.length - 1) tourEnd(); else { tourI++; tourRender(); } }
+  });
+  $('rCard').addEventListener('click', shareCard);
+  maybeTour();
+}
+
 (function init(){
   initOb();
   initCalc();
   initFeat();
   initInstall();
   initExtras();
+  initLook();
   initAmt();
   var lpT = null, lpFired = false;
   function lpClear(){ clearTimeout(lpT); lpT = null; }
