@@ -151,12 +151,20 @@ button:active{transform:scale(.96)}
 .dots{display:flex;justify-content:center;gap:8px}
 .dots i{width:8px;height:8px;border-radius:50%;background:var(--accent-soft);transition:all .25s}
 .dots i.on{width:22px;border-radius:4px;background:var(--accent)}
+#qline{color:var(--mute);font-size:13px;font-style:italic;margin:0 2px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.qwrap{min-height:78vh;display:flex;align-items:center}
+.qcard{width:100%;border-radius:32px;padding:34px 26px;color:#fff;text-align:left;animation:rise .5s ease both;box-shadow:0 18px 50px rgba(0,0,0,.28)}
+.qsm{font-weight:700;font-size:15px;opacity:.85}
+.qbig{font-weight:800;font-size:32px;line-height:1.18;letter-spacing:-.02em;margin:18px 0 20px;text-shadow:0 2px 14px rgba(0,0,0,.25)}
+.qsub{font-size:14px;font-weight:700;opacity:.85;margin-bottom:22px}
+.qbtn{background:#fff;color:#111;border:0;border-radius:999px;padding:13px 26px;font:inherit;font-weight:800}
 </style>
 </head>
 <body>
 <main>
   <div id="vToday">
-  <div class="tip" id="hi" style="margin:-4px 2px 8px"></div>
+  <div class="tip" id="hi" style="margin:-4px 2px 4px"></div>
+  <div id="qline" role="button" aria-label="Show today's motivation"></div>
   <div class="nav">
     <button id="prev" aria-label="Previous day">‹</button>
     <div class="date" id="date"></div>
@@ -280,6 +288,7 @@ button:active{transform:scale(.96)}
 </nav>
 
 
+<div id="qpop" class="ob" hidden style="z-index:22"><div class="obi" id="qpopBody"></div></div>
 <div id="tour" class="ob" hidden style="z-index:25"><div class="obi" id="tourBody"></div></div>
 <div id="toast" class="toast" hidden></div>
 <div id="amt" class="sheet" hidden><div class="shbk" data-close="1"></div><div class="shbox" id="amtBody"></div></div>
@@ -1529,6 +1538,7 @@ var coachApply = null;
 
 function renderExtras(){
   $('hi').textContent = hiLine();
+  $('qline').textContent = '“' + dailyQuote() + '”';
   coachRender();
   if(!$('sugCard').hidden) sugBuild();
 }
@@ -1738,6 +1748,31 @@ function initLook(){
   maybeTour();
 }
 
+var QUOTES = ["Log it. Don't guess it.", "Small days add up to big weeks.", "Weigh the food, not your worth.", "Progress loves patience.", "One honest day beats ten perfect plans.", "Eat on purpose today.", "The scale is a number. The trend is the truth.", "Consistency is quiet, and it works.", "Show up, even when it is boring.", "Your future body is built by today's boring choices.", "Protein first, excuses last.", "Not perfect. Just on budget.", "A flex day is a plan, not a failure.", "Track today. Thank yourself in March.", "You don't need a new start, just the next meal.", "Every log is a vote for who you are becoming.", "Hunger passes. Results stay.", "Measure twice, eat once.", "Be stubborn about the basics.", "Lift heavy, sleep well, eat enough protein.", "Slow progress is still progress.", "You are one honest log away from a better day.", "Make the healthy choice the easy choice.", "Your plate, your plan.", "Trust the weekly average, not the morning mood.", "Tired days still count if you log them.", "The best diet is the one you can repeat.", "Do it for the person you will be in six months.", "Weigh it, log it, move on.", "Strong is built in the kitchen too.", "Budget your calories like you budget your money.", "Every gram you log is a gram you control.", "Calm mind, steady plate.", "Stay in the lane, not on the extremes.", "Rest days build the muscle you earned.", "Start where you are. Log what you have.", "Today's effort is tomorrow's energy.", "Real change is boring and repeated.", "You don't have to be fast. Just don't stop.", "Eat well. Train hard. Repeat.", "Drink water. Walk more. Log everything.", "A bad meal is just one meal.", "Make today easy to repeat.", "Respect the process, enjoy the plate.", "Your habits are voting. Vote well.", "Honest numbers build real results.", "Keep promises to yourself, one meal at a time.", "Focus on the next log, not the last slip.", "Discipline feels heavy now and light later.", "Good results come to those who weigh.", "Strength is built one rep and one log at a time.", "Don't compare your day one to someone's day 300.", "Protein, patience, and sleep.", "Stay curious about your numbers, not harsh.", "You have already started. That is the hard part.", "Be kind to yourself and keep going.", "Hit your protein, then the rest is easy.", "Your goal didn't change, so neither should your effort.", "Every healthy meal is a win.", "Finish the day with a log and a clear mind."];
+var GRADS = [['#c6f04b','#0b3d2e'],['#1f9d6b','#0b1f3a'],['#2f6df6','#7048e8'],['#e8590c','#d6336c'],['#7048e8','#0b0c0b'],['#00b8a9','#1a1a40']];
+function dayNum(){ var d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); }
+function dailyQuote(){ return QUOTES[dayNum() % QUOTES.length]; }
+function greetWord(){
+  var h = new Date().getHours();
+  return h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : h >= 17 && h < 22 ? 'Good evening' : 'Hello';
+}
+function showQuote(){
+  var g = GRADS[dayNum() % GRADS.length], st = streak(), nm = S.profile && S.profile.name ? ', ' + esc(S.profile.name) : '';
+  $('qpopBody').innerHTML = '<div class="qwrap"><div class="qcard" style="background:linear-gradient(150deg,' + g[0] + ',' + g[1] + ')"><div class="qsm">' + greetWord() + nm + '</div><div class="qbig">' + esc(dailyQuote()) + '</div><div class="qsub">' + (st > 0 ? st + '-day logging streak' : 'A fresh day to log') + '</div><button class="qbtn" data-qclose="1">Let us go</button></div></div>';
+  $('qpop').hidden = false;
+}
+function maybeQuote(){
+  var k = key(new Date());
+  if(lsGet('kcal-q', '') === k) return;
+  if(!$('ob').hidden || !$('inst').hidden || !$('tour').hidden) return;
+  lsSet('kcal-q', k); showQuote();
+}
+function initQuote(){
+  $('qpop').addEventListener('click', function(e){ if(e.target.closest('[data-qclose]') || e.target.id === 'qpop') $('qpop').hidden = true; });
+  $('qline').addEventListener('click', showQuote);
+  maybeQuote();
+}
+
 (function init(){
   initOb();
   initCalc();
@@ -1745,6 +1780,7 @@ function initLook(){
   initInstall();
   initExtras();
   initLook();
+  initQuote();
   initAmt();
   var lpT = null, lpFired = false;
   function lpClear(){ clearTimeout(lpT); lpT = null; }
