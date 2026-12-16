@@ -189,6 +189,7 @@ button:active{transform:scale(.96)}
 .bs b{font-size:11px;padding:5px 11px;background:rgba(127,127,127,.3)}
 .shbox{max-height:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .amfoot{position:sticky;bottom:0;background:var(--card);padding:8px 0 4px;margin-top:6px}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-weight:800;text-decoration:underline;cursor:pointer}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
@@ -292,6 +293,7 @@ button:active{transform:scale(.96)}
   </div>
   <div id="vSet" hidden>
   <section class="card"><h2>Account</h2><p class="tip" id="acct" style="margin:0 0 10px">Not signed in</p><div class="row"><button class="btn ghost2" id="syncNow" style="flex:1">Sync now</button><button class="btn ghost2" id="signOut" style="flex:1">Sign out</button></div></section>
+  <section class="card"><h2>Share the app</h2><p class="tip" style="margin:0 0 10px">Send friends this link. They open it in Safari or Chrome and add it to their Home Screen.</p><div class="row"><button class="btn" id="shareApp" style="flex:1">Share app</button></div></section>
   <section class="card"><h2>Look</h2><div id="lookBody"></div></section>
   <section class="card">
     <details open>
@@ -1916,7 +1918,13 @@ function renderAuth(){
     '<input id="aEmail" type="email" autocomplete="email" inputmode="email" placeholder="Email" style="width:100%;margin-bottom:8px">' +
     '<input id="aPass" type="password" autocomplete="current-password" placeholder="Password (6+ characters)" style="width:100%">' +
     '<p id="authMsg" class="tip" style="min-height:20px;margin:10px 0 0"></p>' +
-    '<div class="row" style="margin-top:12px"><button class="btn ghost2" data-auth="up" style="flex:1">Create account</button><button class="btn" data-auth="in" style="flex:1">Sign in</button></div>';
+    '<div class="row" style="margin-top:12px"><button class="btn" data-auth="in" style="flex:1">Sign in</button></div>' +
+    '<p id="authNew" style="margin:14px 0 0;text-align:center" hidden></p>';
+}
+function showNewLink(){
+  var el = $('authNew'); if(!el) return;
+  el.hidden = false;
+  el.innerHTML = 'New here? <button class="linkbtn" data-auth="up">Click here to create a new account</button>';
 }
 function adoptRemote(o){
   var d = def(); S = Object.assign(d, o); S.settings = Object.assign(def().settings, o.settings || {});
@@ -1956,7 +1964,16 @@ async function authSubmit(mode){
   if(!em || pw.length < 6){ setAuthMsg('Enter an email and a password of at least 6 characters.'); return; }
   setAuthMsg('Please wait…');
   var res = mode === 'up' ? await sbClient.auth.signUp({email: em, password: pw}) : await sbClient.auth.signInWithPassword({email: em, password: pw});
-  if(res.error){ setAuthMsg(res.error.message); return; }
+  if(res.error){
+    var msg = (res.error.message || '').toLowerCase();
+    if(mode === 'up' && /already|registered|exists/.test(msg)){
+      setAuthMsg('This email already has an account, so nothing was changed. Tap Sign in with your existing password instead.');
+      $('authNew').hidden = true; return;
+    }
+    if(mode === 'in'){ setAuthMsg('We could not sign you in with that email and password. If you are new, create an account below.'); showNewLink(); }
+    else setAuthMsg(res.error.message);
+    return;
+  }
   if(!res.data.session){ setAuthMsg('Account created. Check your email to confirm, then sign in.'); return; }
   sbUser = res.data.session.user; $('auth').hidden = true; await afterLogin();
 }
@@ -1974,6 +1991,12 @@ async function initAuth(){
   $('auth').hidden = false;
 }
 function initAccount(){
+  $('shareApp').addEventListener('click', async function(){
+    var url = 'https://uraib408.github.io/Kcal/', text = 'Try Kcal Budget, a calorie and protein tracker with Pakistani foods. Open the link and add it to your Home Screen:';
+    if(navigator.share){ try{ await navigator.share({title: 'Kcal Budget', text: text, url: url}); return; }catch(e){ if(e && e.name === 'AbortError') return; } }
+    try{ await navigator.clipboard.writeText(text + ' ' + url); toast('Link copied. Paste it to your friends.'); }
+    catch(e){ toast(url); }
+  });
   $('syncNow').addEventListener('click', async function(){
     if(!sbUser) return; setAcct('Syncing…');
     try{ await cloudSync(); buildChips(); render(); }
