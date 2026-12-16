@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Calorie budget</title>
+<!-- Copyright © 2026 URAIB. All rights reserved. -->
+<meta name="author" content="URAIB">
+<meta name="copyright" content="Copyright © 2026 URAIB. All rights reserved.">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -279,6 +282,7 @@ button:active{transform:scale(.96)}
       <div class="row"><button class="btn ghost" id="wipe">Reset all data and start over</button></div>
     </details>
   </section>
+  <p class="tip" style="text-align:center;margin:18px 0 0">Kcal Budget · Copyright © 2026 URAIB. All rights reserved.<br>Calorie and nutrient values are estimates, not medical advice.</p>
   </div>
 </main>
 <nav class="dock" id="dock" aria-label="Main">
@@ -1690,7 +1694,7 @@ function tourRender(){
   var t = TOUR[tourI], last = tourI === TOUR.length - 1;
   $('tourBody').innerHTML = '<div class="tourcard"><div class="tourem">' + t[0] + '</div><h1 style="font-size:26px;margin:8px 0">' + t[1] + '</h1><p style="color:var(--mute);margin:0 0 18px">' + t[2] + '</p>' +
     '<div class="dots">' + TOUR.map(function(x,i){ return '<i class="' + (i === tourI ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
-    '<div class="row" style="margin-top:18px"><button class="btn ghost2" data-tskip="1">Skip</button><button class="btn" data-tnext="1" style="flex:1">' + (last ? 'Let us go' : 'Next') + '</button></div></div>';
+    '<div class="row" style="margin-top:18px"><button class="btn ghost2" data-tskip="1">Skip</button><button class="btn" data-tnext="1" style="flex:1">' + (last ? 'Let’s go' : 'Next') + '</button></div></div>';
 }
 function tourEnd(){ lsSet('kcal-tour', '1'); $('tour').hidden = true; }
 function maybeTour(){
@@ -1758,19 +1762,25 @@ function greetWord(){
 }
 function showQuote(){
   var g = GRADS[dayNum() % GRADS.length], st = streak(), nm = S.profile && S.profile.name ? ', ' + esc(S.profile.name) : '';
-  $('qpopBody').innerHTML = '<div class="qwrap"><div class="qcard" style="background:linear-gradient(150deg,' + g[0] + ',' + g[1] + ')"><div class="qsm">' + greetWord() + nm + '</div><div class="qbig">' + esc(dailyQuote()) + '</div><div class="qsub">' + (st > 0 ? st + '-day logging streak' : 'A fresh day to log') + '</div><button class="qbtn" data-qclose="1">Let us go</button></div></div>';
+  $('qpopBody').innerHTML = '<div class="qwrap"><div class="qcard" style="background:linear-gradient(150deg,' + g[0] + ',' + g[1] + ')"><div class="qsm">' + greetWord() + nm + '</div><div class="qbig">' + esc(dailyQuote()) + '</div><div class="qsub">' + (st > 0 ? st + '-day logging streak' : 'A fresh day to log') + '</div><button class="qbtn" data-qclose="1">Let’s go</button></div></div>';
   $('qpop').hidden = false;
 }
+function touchSeen(){ lsSet('kcal-seen', String(Date.now())); }
 function maybeQuote(){
-  var k = key(new Date());
-  if(lsGet('kcal-q', '') === k) return;
+  if(Date.now() - Number(lsGet('kcal-seen', '0')) < 300000) return;
   if(!$('ob').hidden || !$('inst').hidden || !$('tour').hidden) return;
-  lsSet('kcal-q', k); showQuote();
+  showQuote();
 }
 function initQuote(){
   $('qpop').addEventListener('click', function(e){ if(e.target.closest('[data-qclose]') || e.target.id === 'qpop') $('qpop').hidden = true; });
   $('qline').addEventListener('click', showQuote);
-  maybeQuote();
+  maybeQuote(); touchSeen();
+  setInterval(touchSeen, 30000);
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState === 'hidden') touchSeen();
+    else { maybeQuote(); touchSeen(); }
+  });
+  window.addEventListener('pagehide', touchSeen);
 }
 
 (function init(){
