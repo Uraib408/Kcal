@@ -161,13 +161,24 @@ button:active{transform:scale(.96)}
 .qbig{font-weight:800;font-size:32px;line-height:1.18;letter-spacing:-.02em;margin:18px 0 20px;text-shadow:0 2px 14px rgba(0,0,0,.25)}
 .qsub{font-size:14px;font-weight:700;opacity:.85;margin-bottom:22px}
 .qbtn{background:#fff;color:#111;border:0;border-radius:999px;padding:13px 26px;font:inherit;font-weight:800}
+.banner{position:relative;overflow:hidden;border-radius:28px;padding:30px 20px 22px;margin:0 0 14px;color:#fff;text-align:center;cursor:pointer;background-size:220% 220%;animation:rise .5s ease both,gshift 14s ease infinite;box-shadow:0 14px 40px rgba(0,0,0,.18);min-height:190px;display:flex;flex-direction:column;justify-content:center;gap:18px}
+@keyframes gshift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.banner::before,.banner::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.13);pointer-events:none}
+.banner::before{width:220px;height:220px;top:-90px;right:-70px;animation:float 9s ease-in-out infinite}
+.banner::after{width:160px;height:160px;bottom:-70px;left:-50px;animation:float 11s ease-in-out infinite reverse}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(14px)}}
+.bq{position:relative;z-index:1;font-weight:800;font-size:27px;line-height:1.2;letter-spacing:-.02em;text-shadow:0 2px 12px rgba(0,0,0,.28)}
+.bq span{display:inline-block;opacity:0;transform:translateY(12px);animation:wordin .6s ease forwards}
+@keyframes wordin{to{opacity:1;transform:none}}
+.bs{position:relative;z-index:1;display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.bs b{background:rgba(255,255,255,.22);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:800}
+@media (prefers-reduced-motion: reduce){.bq span{opacity:1!important;transform:none!important}}
 </style>
 </head>
 <body>
 <main>
   <div id="vToday">
-  <div class="tip" id="hi" style="margin:-4px 2px 4px"></div>
-  <div id="qline" role="button" aria-label="Show today's motivation"></div>
+  <section class="banner" id="banner" role="button" aria-label="Open today’s motivation"><div class="bq" id="bQuote"></div><div class="bs" id="bStats"></div></section>
   <div class="nav">
     <button id="prev" aria-label="Previous day">‹</button>
     <div class="date" id="date"></div>
@@ -468,7 +479,8 @@ function renderReport(){
     '<p class="tip">Eaten '+fmt(kc)+' of '+fmt(budget)+' budget. Averages count only the days you logged food. Workout goal is 5 per week. Weekly score: 40 points for logging, 30 for staying on budget, 20 for protein, 10 for workouts.</p>';
   $('rChart').innerHTML = chartSvg(days);
   shareText = 'Kcal Budget · ' + $('rT').textContent + '\n' + (logged ? 'Average: ' + fmt(kc/logged) + ' kcal and ' + fmt(pr/logged) + ' g protein a day\n' : '') + 'Workouts: ' + gym + ' of ' + goalG + '\nWeight: ' + wtxt + '\nDays over budget: ' + over + ' of ' + logged;
-  lastRep = {range: $('rT').textContent, score: rMode === 'week' ? scoreFor(days).s : null, avgK: logged ? fmt(kc/logged) + ' kcal' : '–', avgP: logged ? fmt(pr/logged) + ' g' : '–', gym: gym + ' of ' + goalG, wtxt: wtxt, streak: streak() + ' days'};
+  var barsD = days.map(function(dt){ var dd = getDay(key(dt)); return {l: rMode === 'week' ? dt.toLocaleDateString('en-GB',{weekday:'short'}).charAt(0) : String(dt.getDate()), k: sum(dd,'k'), tg: target(dd), has: dd.items.length > 0, gym: !!dd.gym}; });
+  lastRep = {mode: rMode, range: $('rT').textContent, score: rMode === 'week' ? scoreFor(days).s : null, onPct: logged ? Math.round((logged - over) / logged * 100) : 0, avgK: logged ? fmt(kc/logged) + ' kcal' : '–', avgP: logged ? fmt(pr/logged) + ' g' : '–', gym: gym + ' of ' + goalG, wtxt: wtxt, streak: streak() + ' days', over: over, pg: pg, logged: logged, bars: barsD, quote: dailyQuote()};
   $('rDays').innerHTML = rows;
 }
 
@@ -1541,8 +1553,7 @@ function coachRender(){
 var coachApply = null;
 
 function renderExtras(){
-  $('hi').textContent = hiLine();
-  $('qline').textContent = '“' + dailyQuote() + '”';
+  renderBanner();
   coachRender();
   if(!$('sugCard').hidden) sugBuild();
 }
@@ -1704,34 +1715,90 @@ function maybeTour(){
   showTour();
 }
 var lastRep = null;
+function themeCols(){
+  var cs = getComputedStyle(document.documentElement);
+  var g = function(n, d){ var v = (cs.getPropertyValue(n) || '').trim(); return v || d; };
+  return {bg: g('--bg','#f2f1ed'), card: g('--card','#ffffff'), ink: g('--ink','#0f1211'), mute: g('--mute','#6a6f6b'), line: g('--line','#e6e4dd'), acc: g('--accent','#0f1211'), on: g('--on-accent','#ffffff'), over: g('--over','#c2371f'), soft: g('--accent-soft','#ecebe4')};
+}
+function glowA(h){
+  var m = /^#([0-9a-f]{6})$/i.exec(h || ''); if(!m) return 0.1;
+  var n = parseInt(m[1], 16), l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return l < 0.2 ? 0.07 : 0.34;
+}
+function hexA(h, a){
+  var m = /^#([0-9a-f]{6})$/i.exec(h || ''); if(!m) return 'rgba(128,128,128,' + a + ')';
+  var n = parseInt(m[1], 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+}
+function rr(x, a, b, w, h, r){
+  x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath();
+}
 function shareCard(){
   var r = lastRep; if(!r) return;
-  var c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
-  var x = c.getContext('2d'); if(!x) return;
-  var F = "'Manrope', 'Helvetica Neue', Arial, sans-serif", lime = '#c6f04b';
-  var g = x.createLinearGradient(0, 0, 0, 1350); g.addColorStop(0, '#0b0c0b'); g.addColorStop(1, '#1b2012');
-  x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
-  x.fillStyle = lime; x.font = '800 40px ' + F; x.fillText('KCAL BUDGET', 80, 120);
-  x.fillStyle = '#edefea'; x.font = '800 64px ' + F; x.fillText(r.range, 80, 210);
-  if(r.score !== null){
-    x.lineWidth = 34; x.lineCap = 'round'; x.strokeStyle = '#242725'; x.beginPath(); x.arc(540, 480, 190, 0, Math.PI*2); x.stroke();
-    x.strokeStyle = lime; x.beginPath(); x.arc(540, 480, 190, -Math.PI/2, -Math.PI/2 + Math.PI*2*Math.min(1, r.score/100)); x.stroke();
-    x.fillStyle = '#edefea'; x.textAlign = 'center'; x.font = '800 150px ' + F; x.fillText(String(r.score), 540, 520);
-    x.fillStyle = '#8c928d'; x.font = '700 30px ' + F; x.fillText('WEEKLY SCORE', 540, 575); x.textAlign = 'left';
+  var nm = (S.profile && S.profile.name) || lsGet('kcal-name', '');
+  if(!nm){
+    try{ nm = (window.prompt('Your name for the card (optional)', '') || '').trim(); }catch(e){ nm = ''; }
+    if(nm) lsSet('kcal-name', nm);
   }
-  var rows = [['Avg calories a day', r.avgK], ['Avg protein a day', r.avgP], ['Workouts', r.gym], ['Weight', r.wtxt], ['Logging streak', r.streak]], y = 790;
-  rows.forEach(function(row){
-    x.fillStyle = '#8c928d'; x.font = '600 40px ' + F; x.fillText(row[0], 80, y);
-    x.fillStyle = '#edefea'; x.font = '800 46px ' + F; x.textAlign = 'right'; x.fillText(row[1], 1000, y); x.textAlign = 'left';
-    x.strokeStyle = '#242725'; x.lineWidth = 3; x.beginPath(); x.moveTo(80, y + 30); x.lineTo(1000, y + 30); x.stroke();
-    y += 100;
+  var T = themeCols(), W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+  var x = c.getContext('2d'); if(!x) return;
+  var F = "'Manrope', 'Helvetica Neue', Arial, sans-serif";
+  x.fillStyle = T.bg; x.fillRect(0, 0, W, H);
+  var gl = x.createRadialGradient(W - 100, 40, 10, W - 100, 40, 620); gl.addColorStop(0, hexA(T.acc, glowA(T.acc))); gl.addColorStop(1, hexA(T.acc, 0));
+  x.fillStyle = gl; x.fillRect(0, 0, W, 760);
+  var gl2 = x.createRadialGradient(40, H - 40, 10, 40, H - 40, 480); gl2.addColorStop(0, hexA(T.acc, glowA(T.acc) * 0.6)); gl2.addColorStop(1, hexA(T.acc, 0));
+  x.fillStyle = gl2; x.fillRect(0, 760, W, 600);
+  x.textAlign = 'left'; x.fillStyle = T.acc; x.font = '800 30px ' + F; x.fillText('KCAL BUDGET', 70, 96);
+  x.fillStyle = T.ink; x.font = '800 80px ' + F; x.fillText((nm ? nm + '’s ' : 'My ') + (r.mode === 'month' ? 'month' : 'week'), 70, 190);
+  x.fillStyle = T.mute; x.font = '600 38px ' + F; x.fillText(r.range, 70, 250);
+  // ring
+  var cx = 235, cy = 500, rad = 135;
+  x.lineWidth = 32; x.lineCap = 'round'; x.strokeStyle = T.soft; x.beginPath(); x.arc(cx, cy, rad, 0, Math.PI * 2); x.stroke();
+  var rv = r.score !== null ? r.score : r.onPct;
+  if(rv > 0){ x.strokeStyle = T.acc; x.beginPath(); x.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, rv / 100)); x.stroke(); }
+  x.textAlign = 'center'; x.fillStyle = T.ink; x.font = '800 112px ' + F; x.fillText(String(rv) + (r.score === null ? '%' : ''), cx, cy + 36);
+  x.fillStyle = T.mute; x.font = '700 24px ' + F; x.fillText(r.score !== null ? 'WEEKLY SCORE' : 'DAYS ON BUDGET', cx, cy + rad + 58);
+  // stat tiles
+  var tiles = [['Avg calories', r.avgK], ['Avg protein', r.avgP], ['Workouts', r.gym], ['Weight', r.wtxt]], tx = [455, 745], ty = [360, 545], i;
+  for(i = 0; i < 4; i++){
+    var ax = tx[i % 2], ay = ty[Math.floor(i / 2)];
+    rr(x, ax, ay, 275, 165, 34); x.fillStyle = T.card; x.fill(); x.strokeStyle = T.line; x.lineWidth = 2; x.stroke();
+    x.textAlign = 'left'; x.fillStyle = T.mute; x.font = '700 24px ' + F; x.fillText(tiles[i][0].toUpperCase(), ax + 26, ay + 52);
+    var val = String(tiles[i][1]), sub = '', mt = /^(.+? kg) \((.+)\)$/.exec(val);
+    if(mt){ val = mt[1]; sub = mt[2]; }
+    x.fillStyle = T.ink; x.font = '800 44px ' + F; x.fillText(val, ax + 26, ay + (sub ? 106 : 116));
+    if(sub){ x.fillStyle = T.mute; x.font = '600 24px ' + F; x.fillText(sub, ax + 26, ay + 142); }
+  }
+  // day by day
+  rr(x, 55, 760, 970, 340, 40); x.fillStyle = T.card; x.fill(); x.strokeStyle = T.line; x.lineWidth = 2; x.stroke();
+  x.textAlign = 'left'; x.fillStyle = T.mute; x.font = '700 24px ' + F; x.fillText('DAY BY DAY', 90, 812);
+  var bars = r.bars || [], n = bars.length || 1, area = 880, gap = n > 10 ? 4 : 18, bw = Math.max(6, (area - gap * (n - 1)) / n), base = 1030, unit = 140, ref = 0, cnt = 0;
+  bars.forEach(function(b){ if(b.has){ ref += b.tg; cnt++; } });
+  var budget = cnt ? ref / cnt : (bars[0] ? bars[0].tg : 1900);
+  bars.forEach(function(b, k){
+    var bx = 90 + k * (bw + gap), h = b.has ? Math.min(1.3, b.k / b.tg) * unit * 1.35 : 6;
+    rr(x, bx, base - h, bw, h, b.has ? Math.min(10, bw / 2) : 3); x.fillStyle = !b.has ? T.line : b.k > b.tg ? T.over : T.acc; x.fill();
+    x.textAlign = 'center'; x.fillStyle = T.mute; x.font = '700 ' + (n > 10 ? 18 : 26) + 'px ' + F;
+    if(n <= 10 || k % 5 === 0 || k === 0) x.fillText(b.l, bx + bw / 2, base + 38);
+    if(b.gym){ x.fillStyle = T.acc; x.beginPath(); x.arc(bx + bw / 2, base + 58, 6, 0, Math.PI * 2); x.fill(); }
   });
-  x.fillStyle = '#8c928d'; x.font = '600 34px ' + F; x.fillText('Tracked with Kcal Budget', 80, 1290);
+  var by = base - unit * 1.35;
+  x.setLineDash([10, 10]); x.strokeStyle = T.mute; x.lineWidth = 2; x.beginPath(); x.moveTo(90, by); x.lineTo(970, by); x.stroke(); x.setLineDash([]);
+  x.textAlign = 'right'; x.fillStyle = T.mute; x.font = '600 20px ' + F; x.fillText('budget ' + Math.round(budget), 985, by - 10);
+  // chips
+  var chips = [['On budget', r.logged ? (r.logged - r.over) + ' of ' + r.logged + ' days' : '–'], ['Protein goal', r.logged ? r.pg + ' of ' + r.logged + ' days' : '–'], ['Streak', r.streak]];
+  for(i = 0; i < 3; i++){
+    var cx2 = 55 + i * 330;
+    rr(x, cx2, 1130, 310, 120, 32); x.fillStyle = T.soft; x.fill();
+    x.textAlign = 'left'; x.fillStyle = T.mute; x.font = '700 22px ' + F; x.fillText(chips[i][0].toUpperCase(), cx2 + 24, 1176);
+    x.fillStyle = T.ink; x.font = '800 32px ' + F; x.fillText(chips[i][1], cx2 + 24, 1222);
+  }
+  x.textAlign = 'center'; x.fillStyle = T.ink; x.font = 'italic 700 30px ' + F; x.fillText('“' + r.quote + '”', W / 2, 1296);
+  x.fillStyle = T.mute; x.font = '600 22px ' + F; x.fillText('Tracked with Kcal Budget', W / 2, 1334);
   c.toBlob(function(b){
     if(!b) return;
-    var f = null; try{ f = new File([b], 'kcal-week.png', {type: 'image/png'}); }catch(e){}
-    if(f && navigator.canShare && navigator.canShare({files: [f]})){ navigator.share({files: [f], title: 'My week'}).catch(function(){}); }
-    else { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'kcal-week.png'; document.body.appendChild(a); a.click(); a.remove(); }
+    var f = null; try{ f = new File([b], 'kcal-report.png', {type: 'image/png'}); }catch(e){}
+    if(f && navigator.canShare && navigator.canShare({files: [f]})){ navigator.share({files: [f], title: 'My report'}).catch(function(){}); }
+    else { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'kcal-report.png'; document.body.appendChild(a); a.click(); a.remove(); }
   }, 'image/png');
 }
 function initLook(){
@@ -1753,12 +1820,21 @@ function initLook(){
 }
 
 var QUOTES = ["Log it. Don't guess it.", "Small days add up to big weeks.", "Weigh the food, not your worth.", "Progress loves patience.", "One honest day beats ten perfect plans.", "Eat on purpose today.", "The scale is a number. The trend is the truth.", "Consistency is quiet, and it works.", "Show up, even when it is boring.", "Your future body is built by today's boring choices.", "Protein first, excuses last.", "Not perfect. Just on budget.", "A flex day is a plan, not a failure.", "Track today. Thank yourself in March.", "You don't need a new start, just the next meal.", "Every log is a vote for who you are becoming.", "Hunger passes. Results stay.", "Measure twice, eat once.", "Be stubborn about the basics.", "Lift heavy, sleep well, eat enough protein.", "Slow progress is still progress.", "You are one honest log away from a better day.", "Make the healthy choice the easy choice.", "Your plate, your plan.", "Trust the weekly average, not the morning mood.", "Tired days still count if you log them.", "The best diet is the one you can repeat.", "Do it for the person you will be in six months.", "Weigh it, log it, move on.", "Strong is built in the kitchen too.", "Budget your calories like you budget your money.", "Every gram you log is a gram you control.", "Calm mind, steady plate.", "Stay in the lane, not on the extremes.", "Rest days build the muscle you earned.", "Start where you are. Log what you have.", "Today's effort is tomorrow's energy.", "Real change is boring and repeated.", "You don't have to be fast. Just don't stop.", "Eat well. Train hard. Repeat.", "Drink water. Walk more. Log everything.", "A bad meal is just one meal.", "Make today easy to repeat.", "Respect the process, enjoy the plate.", "Your habits are voting. Vote well.", "Honest numbers build real results.", "Keep promises to yourself, one meal at a time.", "Focus on the next log, not the last slip.", "Discipline feels heavy now and light later.", "Good results come to those who weigh.", "Strength is built one rep and one log at a time.", "Don't compare your day one to someone's day 300.", "Protein, patience, and sleep.", "Stay curious about your numbers, not harsh.", "You have already started. That is the hard part.", "Be kind to yourself and keep going.", "Hit your protein, then the rest is easy.", "Your goal didn't change, so neither should your effort.", "Every healthy meal is a win.", "Finish the day with a log and a clear mind."];
-var GRADS = [['#c6f04b','#0b3d2e'],['#1f9d6b','#0b1f3a'],['#2f6df6','#7048e8'],['#e8590c','#d6336c'],['#7048e8','#0b0c0b'],['#00b8a9','#1a1a40']];
+var GRADS = [['#3f7d20','#0b3d2e'],['#1a8a5c','#0b1f3a'],['#2f6df6','#7048e8'],['#e8590c','#b02a5b'],['#7048e8','#0b0c0b'],['#00897b','#1a1a40']];
 function dayNum(){ var d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); }
 function dailyQuote(){ return QUOTES[dayNum() % QUOTES.length]; }
 function greetWord(){
   var h = new Date().getHours();
   return h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : h >= 17 && h < 22 ? 'Good evening' : 'Hello';
+}
+function renderBanner(){
+  var el = $('banner'), q = dailyQuote(), g = GRADS[dayNum() % GRADS.length];
+  if(el.getAttribute('data-q') !== q){
+    el.setAttribute('data-q', q); el.style.backgroundImage = 'linear-gradient(120deg,' + g[0] + ',' + g[1] + ',' + g[0] + ')';
+    $('bQuote').innerHTML = q.split(' ').map(function(w, i){ return '<span style="animation-delay:' + (i*80 + 120) + 'ms">' + esc(w) + '</span>'; }).join(' ');
+  }
+  var st = streak(), sc = scoreFor(curWeek()).s;
+  $('bStats').innerHTML = (st > 0 ? '<b>🔥 ' + st + '-day streak</b>' : '') + '<b>Week score ' + sc + '</b>';
 }
 function showQuote(){
   var g = GRADS[dayNum() % GRADS.length], st = streak(), nm = S.profile && S.profile.name ? ', ' + esc(S.profile.name) : '';
@@ -1773,7 +1849,7 @@ function maybeQuote(){
 }
 function initQuote(){
   $('qpop').addEventListener('click', function(e){ if(e.target.closest('[data-qclose]') || e.target.id === 'qpop') $('qpop').hidden = true; });
-  $('qline').addEventListener('click', showQuote);
+  $('banner').addEventListener('click', showQuote);
   maybeQuote(); touchSeen();
   setInterval(touchSeen, 30000);
   document.addEventListener('visibilitychange', function(){
