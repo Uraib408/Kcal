@@ -187,6 +187,8 @@ button:active{transform:scale(.96)}
 .bq{font-size:18px;line-height:1.2;text-shadow:none}
 .bs{gap:8px}
 .bs b{font-size:11px;padding:5px 11px;background:rgba(127,127,127,.3)}
+.shbox{max-height:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.amfoot{position:sticky;bottom:0;background:var(--card);padding:8px 0 4px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -216,8 +218,6 @@ button:active{transform:scale(.96)}
       <div class="pbar"><b id="pfill"></b></div>
     </div>
   </section>
-  <div class="row" style="margin:-4px 0 12px"><button class="btn ghost2" id="sugBtn" style="flex:1">What can I eat?</button></div>
-  <section class="card" id="sugCard" hidden><div id="sugBody"></div></section>
 
   <section class="card">
     <h2>Daily check-in: workout and morning weight (kg)</h2>
@@ -287,7 +287,7 @@ button:active{transform:scale(.96)}
     <section class="card" id="rStats"></section>
     <section class="card"><h2>Weight</h2><div id="rChart"></div></section>
     <section class="card"><h2>Day by day (calories · protein)</h2><div id="rDays"></div></section>
-    <div class="row"><button class="btn" id="rShare" style="flex:1">Share text</button><button class="btn" id="rCard" style="flex:1">Share image</button></div>
+    <div class="row"><button class="btn" id="rCard" style="flex:1">Share image</button></div>
   </div>
   <div id="vSet" hidden>
   <section class="card"><h2>Look</h2><div id="lookBody"></div></section>
@@ -1420,9 +1420,6 @@ function initFeat(){
     var day = ensure(key(cur));
     yd.items.forEach(function(x){ day.items.push(cp(x)); }); save(); render(); msg('Copied ' + yd.items.length + ' foods from the day before.');
   });
-  $('rShare').addEventListener('click', function(){
-    if(shareText) window.open('https://wa.me/?text=' + encodeURIComponent(shareText), '_blank');
-  });
   $('bSave').addEventListener('click', backupSave);
   $('bLoad').addEventListener('click', function(){ $('bFile').click(); });
   $('bFile').addEventListener('change', function(){ if($('bFile').files[0]) backupLoad($('bFile').files[0]); $('bFile').value = ''; });
@@ -1431,9 +1428,39 @@ function initFeat(){
 var deferredInstall = null;
 window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); deferredInstall = e; var b = document.getElementById('instGo'); if(b) b.hidden = false; });
 function isStandalone(){ return window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches); }
+function iconCols(){
+  var ac = lsGet('kcal-accent', 'ink'), on = {gold: '#1a1500', lime: '#10200a'}[ac] || '#ffffff', hex = '';
+  ACCENTS.forEach(function(a){ if(a[0] === ac) hex = a[2]; });
+  if(ac === 'ink' || !hex) return {bg: '#0f1211', ring: '#c6f04b', dot: '#ffffff'};
+  return {bg: hex, ring: on, dot: on};
+}
+function drawIcon(n){
+  var c = document.createElement('canvas'); c.width = n; c.height = n;
+  var x = c.getContext('2d'); if(!x) return '';
+  var k = iconCols(), m = n / 2, r = n * 0.29, w = n * 0.085;
+  x.fillStyle = k.bg; x.fillRect(0, 0, n, n);
+  x.lineWidth = w; x.lineCap = 'round'; x.strokeStyle = k.ring; x.globalAlpha = 0.28; x.beginPath(); x.arc(m, m, r, 0, Math.PI * 2); x.stroke();
+  x.globalAlpha = 1; x.beginPath(); x.arc(m, m, r, -Math.PI / 2, Math.PI); x.stroke();
+  x.fillStyle = k.dot; x.beginPath(); x.arc(m, m, n * 0.07, 0, Math.PI * 2); x.fill();
+  return c.toDataURL('image/png');
+}
+function setIcons(){
+  var u = drawIcon(180); if(!u) return;
+  ['apple-touch-icon', 'icon'].forEach(function(rel){
+    var l = document.querySelector('link[rel="' + rel + '"]');
+    if(!l){ l = document.createElement('link'); l.rel = rel; document.head.appendChild(l); }
+    l.href = u; if(rel === 'icon') l.type = 'image/png';
+  });
+}
+function colorCard(){
+  var ac = lsGet('kcal-accent', 'ink');
+  return '<div class="card"><h2>Pick your color</h2><div class="row" style="align-items:center;gap:14px"><img src="' + drawIcon(120) + '" width="64" height="64" alt="App icon preview" style="border-radius:16px;flex:none"><div class="chips">' +
+    ACCENTS.map(function(a){ return chip(ac === a[0], 'data-ac="' + a[0] + '" aria-label="' + a[1] + '"', a[2] ? '<i class="sw" style="background:' + a[2] + ';margin:0"></i>' : '<i class="sw" style="background:linear-gradient(135deg,#0f1211 50%,#c6f04b 50%);margin:0"></i>'); }).join('') +
+    '</div></div><p class="tip">Your Home Screen icon will match this color. Choose it before you add the app.</p></div>';
+}
 function showInstall(){
   var ua = navigator.userAgent, ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), and = /Android/.test(ua);
-  var h = '<h1>Install Kcal Budget</h1><p class="tip">Add it to your Home Screen so it opens like a normal app. Do this first, then set up your profile. Your data is saved separately in the browser and in the installed app, so use only one of them.</p>';
+  var h = '<h1>Install Kcal Budget</h1><p class="tip">Add it to your Home Screen so it opens like a normal app. Do this first, then set up your profile. Your data is saved separately in the browser and in the installed app, so use only one of them.</p>' + colorCard();
   if(ios || !and) h += '<div class="card"><h2>iPhone (Safari)</h2><p>1. Tap the <b>Share</b> button, the square with an arrow, at the bottom of Safari.</p><p>2. Scroll down and tap <b>Add to Home Screen</b>.</p><p>3. Tap <b>Add</b>, then open Kcal Budget from your Home Screen.</p></div>';
   if(and || !ios) h += '<div class="card"><h2>Android (Chrome)</h2><button class="btn" id="instGo" data-instgo="1" style="width:100%;margin-bottom:10px"' + (deferredInstall ? '' : ' hidden') + '>Install now</button><p>1. Tap the <b>⋮</b> menu at the top right of Chrome.</p><p>2. Tap <b>Install app</b> or <b>Add to Home screen</b>.</p><p>3. Open Kcal Budget from your Home screen.</p></div>';
   h += '<p class="tip">Opened this link inside WhatsApp or another app? Tap its menu and choose <b>Open in Safari</b> or <b>Open in Chrome</b> first.</p><div class="row"><button class="btn ghost2" data-instskip="1" style="flex:1">Continue in the browser</button></div>';
@@ -1442,6 +1469,8 @@ function showInstall(){
 function initInstall(){
   $('instBody').addEventListener('click', function(e){
     var b = e.target.closest('button'); if(!b) return;
+    var acx = b.getAttribute('data-ac');
+    if(acx){ lsSet('kcal-accent', acx); applyLook(); renderLook(); showInstall(); return; }
     if(b.getAttribute('data-instgo') && deferredInstall){ deferredInstall.prompt(); }
     if(b.getAttribute('data-instskip')){ try{ localStorage.setItem('kcal-inst-seen', '1'); }catch(x){} $('inst').hidden = true; }
   });
@@ -1569,18 +1598,8 @@ var coachApply = null;
 function renderExtras(){
   renderBanner();
   coachRender();
-  if(!$('sugCard').hidden) sugBuild();
 }
 function initExtras(){
-  $('sugBtn').addEventListener('click', function(){
-    $('sugCard').hidden = !$('sugCard').hidden;
-    if(!$('sugCard').hidden) sugBuild();
-  });
-  $('sugBody').addEventListener('click', function(e){
-    var b = e.target.closest('button'); if(!b) return;
-    var en = sugList[Number(b.getAttribute('data-sg'))]; if(!en) return;
-    en.slice().forEach(function(f){ addItem(f[0], f[1], f[2], f[3]); });
-  });
   $('coachBody').addEventListener('click', function(e){
     var b = e.target.closest('button'); if(!b) return;
     var c = b.getAttribute('data-cg');
@@ -1615,10 +1634,16 @@ function openAmt(i){
     '<div class="chips" style="margin-top:10px">' + cs.map(function(c){ return chip(false, 'data-am="' + c[0] + '"', c[1] + (u === 'g' ? ' <span>' + Math.round(pg*c[0]) + ' g</span>' : '')); }).join('') + '</div>' +
     (/egg/i.test(f[0]) ? '<p class="tip" style="margin:8px 0 0">Weigh eggs peeled. With the shell on, take off about 10%.</p>' : '') +
     (u === 'g' ? '' : '<p class="tip" style="margin:8px 0 0">This food has no weight saved. Add it again from Other food with a weight to use grams.</p>') +
-    '<p id="amOut" style="font-weight:800;font-size:18px;margin:12px 0 0"></p>' +
-    '<div class="row" style="margin-top:12px"><button class="btn ghost2" data-close="1">Cancel</button><button class="btn" id="amAdd" style="flex:1">Add to today</button></div>';
+    '<div class="amfoot"><p id="amOut" style="font-weight:800;font-size:18px;margin:4px 0 0"></p>' +
+    '<div class="row" style="margin-top:10px"><button class="btn ghost2" data-close="1">Cancel</button><button class="btn" id="amAdd" style="flex:1">Add to today</button></div></div>';
   $('amt').hidden = false; amUpdate();
   var inp = $('amV'); inp.focus(); inp.select();
+  fitSheet(); setTimeout(fitSheet, 120); setTimeout(fitSheet, 350);
+}
+function fitSheet(){
+  var sh = $('amt'), vv = window.visualViewport;
+  if(!vv || sh.hidden){ sh.style.top = ''; sh.style.height = ''; sh.style.bottom = ''; return; }
+  sh.style.bottom = 'auto'; sh.style.top = vv.offsetTop + 'px'; sh.style.height = vv.height + 'px';
 }
 function amVals(){
   var v = parseFloat($('amV').value), r = v > 0 ? v / AM.base : 0, k, p;
@@ -1630,6 +1655,7 @@ function amUpdate(){
   [].forEach.call($('amtBody').querySelectorAll('[data-am]'), function(b){ b.classList.toggle('on', a.v > 0 && Math.abs(a.v - AM.pg*Number(b.getAttribute('data-am'))) < 0.5); });
 }
 function initAmt(){
+  if(window.visualViewport){ window.visualViewport.addEventListener('resize', fitSheet); window.visualViewport.addEventListener('scroll', fitSheet); }
   $('amt').addEventListener('click', function(e){
     var b = e.target.closest('button,[data-close]'); if(!b) return;
     if(b.getAttribute('data-close')){ $('amt').hidden = true; return; }
@@ -1703,10 +1729,11 @@ function applyLook(){
   var r = document.documentElement, th = lsGet('kcal-theme', 'auto'), ac = lsGet('kcal-accent', 'ink');
   if(th === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', th);
   if(ac === 'ink') r.removeAttribute('data-accent'); else r.setAttribute('data-accent', ac);
+  setIcons();
 }
 function renderLook(){
   var th = lsGet('kcal-theme', 'auto'), ac = lsGet('kcal-accent', 'ink');
-  $('lookBody').innerHTML = '<h2 style="margin:0 0 6px">Theme</h2><div class="chips">' +
+  $('lookBody').innerHTML = '<div class="row" style="align-items:center;gap:12px;margin:0 0 14px"><img src="' + drawIcon(112) + '" width="56" height="56" alt="App icon preview" style="border-radius:14px;flex:none"><p class="tip" style="margin:0">Your Home Screen icon matches this color when you add the app. To update an icon that is already installed, save a backup, remove the app, add it again, then restore the backup.</p></div><h2 style="margin:0 0 6px">Theme</h2><div class="chips">' +
     [['auto','Auto'],['light','Light'],['dark','Dark']].map(function(t){ return chip(th === t[0], 'data-th="' + t[0] + '"', t[1]); }).join('') + '</div>' +
     '<h2 style="margin:14px 0 6px">Accent color</h2><div class="chips">' +
     ACCENTS.map(function(a){ return chip(ac === a[0], 'data-ac="' + a[0] + '"', (a[2] ? '<i class="sw" style="background:' + a[2] + '"></i>' : '<i class="sw" style="background:linear-gradient(135deg,#0f1211 50%,#c6f04b 50%)"></i>') + a[1]); }).join('') + '</div>' +
