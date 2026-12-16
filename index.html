@@ -173,6 +173,20 @@ button:active{transform:scale(.96)}
 .bs{position:relative;z-index:1;display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
 .bs b{background:rgba(255,255,255,.22);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:800}
 @media (prefers-reduced-motion: reduce){.bq span{opacity:1!important;transform:none!important}}
+:root[data-accent="teal"]{--accent:#0e9aa7;--on-accent:#fff;--seg2:#0e9aa7}
+:root[data-accent="red"]{--accent:#e03131;--on-accent:#fff;--seg2:#e03131}
+:root[data-accent="gold"]{--accent:#f2b705;--on-accent:#1a1500;--seg2:#f2b705}
+:root[data-accent="lime"]{--accent:#82c91e;--on-accent:#10200a;--seg2:#82c91e}
+:root[data-accent="sky"]{--accent:#1c9bd7;--on-accent:#fff;--seg2:#1c9bd7}
+:root[data-accent="indigo"]{--accent:#4c6ef5;--on-accent:#fff;--seg2:#4c6ef5}
+:root[data-accent="coffee"]{--accent:#8d5a3b;--on-accent:#fff;--seg2:#8d5a3b}
+:root[data-accent="slate"]{--accent:#495057;--on-accent:#fff;--seg2:#495057}
+.banner{min-height:0;padding:14px 16px 12px;gap:8px;border-radius:22px;color:var(--on-accent);background-color:var(--accent);background-image:linear-gradient(120deg,var(--accent),color-mix(in srgb,var(--accent) 68%,#000),var(--accent));box-shadow:0 8px 24px rgba(0,0,0,.14)}
+.banner::before{width:120px;height:120px;top:-55px;right:-40px}
+.banner::after{width:90px;height:90px;bottom:-45px;left:-30px}
+.bq{font-size:18px;line-height:1.2;text-shadow:none}
+.bs{gap:8px}
+.bs b{font-size:11px;padding:5px 11px;background:rgba(127,127,127,.3)}
 </style>
 </head>
 <body>
@@ -1682,7 +1696,7 @@ function setView(v){
   window.scrollTo(0, 0); render();
 }
 
-var ACCENTS = [['ink','Default',''],['green','Green','#1f9d6b'],['blue','Blue','#2f6df6'],['orange','Orange','#e8590c'],['pink','Pink','#d6336c'],['violet','Violet','#7048e8']];
+var ACCENTS = [['ink','Default',''],['green','Green','#1f9d6b'],['blue','Blue','#2f6df6'],['orange','Orange','#e8590c'],['pink','Pink','#d6336c'],['violet','Violet','#7048e8'],['teal','Teal','#0e9aa7'],['red','Red','#e03131'],['gold','Gold','#f2b705'],['lime','Lime','#82c91e'],['sky','Sky','#1c9bd7'],['indigo','Indigo','#4c6ef5'],['coffee','Coffee','#8d5a3b'],['slate','Slate','#495057']];
 function lsGet(k, d){ try{ var v = localStorage.getItem(k); return v === null ? d : v; }catch(e){ return d; } }
 function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
 function applyLook(){
@@ -1828,9 +1842,9 @@ function greetWord(){
   return h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : h >= 17 && h < 22 ? 'Good evening' : 'Hello';
 }
 function renderBanner(){
-  var el = $('banner'), q = dailyQuote(), g = GRADS[dayNum() % GRADS.length];
+  var el = $('banner'), q = dailyQuote();
   if(el.getAttribute('data-q') !== q){
-    el.setAttribute('data-q', q); el.style.backgroundImage = 'linear-gradient(120deg,' + g[0] + ',' + g[1] + ',' + g[0] + ')';
+    el.setAttribute('data-q', q);
     $('bQuote').innerHTML = q.split(' ').map(function(w, i){ return '<span style="animation-delay:' + (i*80 + 120) + 'ms">' + esc(w) + '</span>'; }).join(' ');
   }
   var st = streak(), sc = scoreFor(curWeek()).s;
