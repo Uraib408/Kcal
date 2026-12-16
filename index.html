@@ -190,6 +190,7 @@ button:active{transform:scale(.96)}
 .shbox{max-height:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .amfoot{position:sticky;bottom:0;background:var(--card);padding:8px 0 4px;margin-top:6px}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
 <body>
 <main>
@@ -290,6 +291,7 @@ button:active{transform:scale(.96)}
     <div class="row"><button class="btn" id="rCard" style="flex:1">Share image</button></div>
   </div>
   <div id="vSet" hidden>
+  <section class="card"><h2>Account</h2><p class="tip" id="acct" style="margin:0 0 10px">Not signed in</p><div class="row"><button class="btn ghost2" id="syncNow" style="flex:1">Sync now</button><button class="btn ghost2" id="signOut" style="flex:1">Sign out</button></div></section>
   <section class="card"><h2>Look</h2><div id="lookBody"></div></section>
   <section class="card">
     <details open>
@@ -318,6 +320,7 @@ button:active{transform:scale(.96)}
 
 
 <div id="qpop" class="ob" hidden style="z-index:22"><div class="obi" id="qpopBody"></div></div>
+<div id="auth" class="ob" hidden style="z-index:28"><div class="obi" id="authBody"></div></div>
 <div id="tour" class="ob" hidden style="z-index:25"><div class="obi" id="tourBody"></div></div>
 <div id="toast" class="toast" hidden></div>
 <div id="amt" class="sheet" hidden><div class="shbk" data-close="1"></div><div class="shbox" id="amtBody"></div></div>
@@ -356,6 +359,7 @@ function load(){
 function save(){
   S.updated = Date.now();
   try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+  cloudQueue();
 }
 S = load();
 
@@ -1752,7 +1756,7 @@ function tourEnd(){ lsSet('kcal-tour', '1'); $('tour').hidden = true; }
 function maybeTour(){
   if(lsGet('kcal-tour', '') === '1') return;
   if(!S.profile && Object.keys(S.days).length){ lsSet('kcal-tour', '1'); return; }
-  if(!$('ob').hidden || !$('inst').hidden) return;
+  if(!$('ob').hidden || !$('inst').hidden || !$('auth').hidden) return;
   showTour();
 }
 var lastRep = null;
@@ -1885,7 +1889,7 @@ function showQuote(){
 function touchSeen(){ lsSet('kcal-seen', String(Date.now())); }
 function maybeQuote(){
   if(Date.now() - Number(lsGet('kcal-seen', '0')) < 300000) return;
-  if(!$('ob').hidden || !$('inst').hidden || !$('tour').hidden) return;
+  if(!$('ob').hidden || !$('inst').hidden || !$('tour').hidden || !$('auth').hidden) return;
   showQuote();
 }
 function initQuote(){
@@ -1900,6 +1904,89 @@ function initQuote(){
   window.addEventListener('pagehide', touchSeen);
 }
 
+
+var SB_URL = 'https://nyorwdexycukkxshiefe.supabase.co', SB_KEY = 'sb_publishable_U2Cftu7tiDLwEh9MRKFwzQ_D5MYmhdF';
+var sbClient = null, sbUser = null, sbSynced = false, pushT = null;
+function setAcct(t){ var el = $('acct'); if(el) el.textContent = t; }
+function setAuthMsg(t){ var el = $('authMsg'); if(el) el.textContent = t; }
+function nowT(){ return new Date().toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}); }
+function renderAuth(){
+  $('authBody').innerHTML = '<h1 style="font-size:26px;margin:0 0 6px">Sign in to Kcal Budget</h1>' +
+    '<p class="tip" style="margin:0 0 14px">Your logs sync to your own account, so they follow you to any phone. Nobody else can see them.</p>' +
+    '<input id="aEmail" type="email" autocomplete="email" inputmode="email" placeholder="Email" style="width:100%;margin-bottom:8px">' +
+    '<input id="aPass" type="password" autocomplete="current-password" placeholder="Password (6+ characters)" style="width:100%">' +
+    '<p id="authMsg" class="tip" style="min-height:20px;margin:10px 0 0"></p>' +
+    '<div class="row" style="margin-top:12px"><button class="btn ghost2" data-auth="up" style="flex:1">Create account</button><button class="btn" data-auth="in" style="flex:1">Sign in</button></div>';
+}
+function adoptRemote(o){
+  var d = def(); S = Object.assign(d, o); S.settings = Object.assign(def().settings, o.settings || {});
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+}
+async function cloudPush(){
+  if(!sbClient || !sbUser) return;
+  var r = await sbClient.from('user_data').upsert({user_id: sbUser.id, data: S, updated_at: new Date().toISOString()});
+  if(r.error) throw r.error;
+  setAcct('Signed in as ' + (sbUser.email || 'your account') + '. Saved to your account at ' + nowT() + '.');
+}
+async function cloudSync(){
+  var r = await sbClient.from('user_data').select('data').eq('user_id', sbUser.id).maybeSingle();
+  if(r.error) throw r.error;
+  var rem = r.data && r.data.data, rv = rem && rem.updated ? rem.updated : 0;
+  if(rem && rv > (S.updated || 0)) adoptRemote(rem);
+  await cloudPush();
+  sbSynced = true;
+}
+function cloudQueue(){
+  if(!sbSynced) return;
+  clearTimeout(pushT);
+  pushT = setTimeout(function(){
+    cloudPush().catch(function(){ setAcct('Not saved to your account yet. Tap Sync now when you are online.'); });
+  }, 800);
+}
+async function afterLogin(){
+  setAcct('Signed in as ' + (sbUser.email || 'your account') + '. Syncing…');
+  try{ await cloudSync(); }
+  catch(e){ setAcct('Could not sync yet. Your logs are saved on this phone. Tap Sync now to retry.'); }
+  if(S.profile) $('ob').hidden = true; else if($('ob').hidden) obOpen();
+  buildChips(); render();
+}
+async function authSubmit(mode){
+  if(!sbClient){ setAuthMsg('Sign-in is not available right now.'); return; }
+  var em = $('aEmail').value.trim(), pw = $('aPass').value;
+  if(!em || pw.length < 6){ setAuthMsg('Enter an email and a password of at least 6 characters.'); return; }
+  setAuthMsg('Please wait…');
+  var res = mode === 'up' ? await sbClient.auth.signUp({email: em, password: pw}) : await sbClient.auth.signInWithPassword({email: em, password: pw});
+  if(res.error){ setAuthMsg(res.error.message); return; }
+  if(!res.data.session){ setAuthMsg('Account created. Check your email to confirm, then sign in.'); return; }
+  sbUser = res.data.session.user; $('auth').hidden = true; await afterLogin();
+}
+async function initAuth(){
+  renderAuth();
+  $('authBody').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(b && b.getAttribute('data-auth')) authSubmit(b.getAttribute('data-auth'));
+  });
+  if(!window.supabase || !window.supabase.createClient){ $('auth').hidden = false; setAuthMsg('Sign-in could not load. Check your internet connection and reload.'); return; }
+  sbClient = window.supabase.createClient(SB_URL, SB_KEY);
+  try{
+    var g = await sbClient.auth.getSession();
+    if(g.data && g.data.session){ sbUser = g.data.session.user; await afterLogin(); return; }
+  }catch(e){ setAuthMsg('Could not reach the server. Check your connection and reload.'); }
+  $('auth').hidden = false;
+}
+function initAccount(){
+  $('syncNow').addEventListener('click', async function(){
+    if(!sbUser) return; setAcct('Syncing…');
+    try{ await cloudSync(); buildChips(); render(); }
+    catch(e){ setAcct('Sync failed. Your logs are still on this phone. Try again when you are online.'); }
+  });
+  $('signOut').addEventListener('click', async function(){
+    if(!confirm('Sign out? Tap Sync now first if you see a "Not saved" message. This phone will then be cleared, and your data stays in your account.')) return;
+    try{ if(sbClient) await sbClient.auth.signOut(); }catch(e){}
+    try{ localStorage.removeItem(KEY); }catch(e){}
+    location.reload();
+  });
+}
+
 (function init(){
   initOb();
   initCalc();
@@ -1908,6 +1995,8 @@ function initQuote(){
   initExtras();
   initLook();
   initQuote();
+  initAccount();
+  initAuth();
   initAmt();
   var lpT = null, lpFired = false;
   function lpClear(){ clearTimeout(lpT); lpT = null; }
