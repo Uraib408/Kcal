@@ -2197,17 +2197,19 @@ function initAccount(){
   initAmt();
   var lpT = null, lpFired = false;
   function lpClear(){ clearTimeout(lpT); lpT = null; }
+  var lpX = 0, lpY = 0;
   $('chips').addEventListener('pointerdown', function(e){
     var b = e.target.closest('button'); if(!b) return;
-    lpFired = false; lpClear();
+    lpFired = false; lpClear(); lpX = e.clientX; lpY = e.clientY;
     lpT = setTimeout(function(){
       lpFired = true; lpT = null;
       var i = Number(b.getAttribute('data-f')), list = S.foods || FOODS, f = list[i];
       if(f && confirm('Remove "' + f[0] + '" from your buttons?')){
         S.archive = (S.archive || []).filter(function(a){ return a[0] !== f[0]; }).concat([f]).slice(-100); S.foods = list.filter(function(x,j){ return j !== i; }); save(); buildChips();
       }
-    }, 600);
+    }, 2500);
   });
+  $('chips').addEventListener('pointermove', function(e){ if(lpT && (Math.abs(e.clientX - lpX) > 10 || Math.abs(e.clientY - lpY) > 10)) lpClear(); });
   ['pointerup','pointerleave','pointercancel'].forEach(function(t){ $('chips').addEventListener(t, lpClear); });
   $('chips').addEventListener('contextmenu', function(e){ e.preventDefault(); });
   $('chips').addEventListener('click', function(e){
