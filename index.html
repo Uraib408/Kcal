@@ -201,6 +201,9 @@ html,body,button,input,textarea,select,a,label{touch-action:manipulation}
 .gzone{position:absolute;top:0;bottom:0;left:42%;width:16%;border-radius:8px;background:#3fbf6b}
 .needle{position:absolute;top:-7px;width:6px;height:28px;margin-left:-3px;border-radius:3px;background:var(--ink);left:0}
 .needle.hit{background:#3fbf6b}
+.lbar{position:relative;width:180px;height:6px;margin:22px auto 0;border-radius:6px;background:var(--accent-soft);overflow:hidden}
+.lbar i{position:absolute;top:0;bottom:0;width:40%;border-radius:6px;background:var(--accent);animation:lslide 1.2s ease-in-out infinite}
+@keyframes lslide{0%{left:-40%}100%{left:100%}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <link rel="manifest" href="manifest.json">
@@ -336,16 +339,11 @@ html,body,button,input,textarea,select,a,label{touch-action:manipulation}
 
 
 <div id="qpop" class="ob" hidden style="z-index:22"><div class="obi" id="qpopBody"></div></div>
-<div id="loadov" class="ob" style="z-index:45"><div class="obi" style="text-align:center;padding-top:12vh">
-  <div id="tawa" class="tawa"><div id="roti" class="roti">🫓</div></div>
-  <p id="rgLoad" style="font-weight:800;margin:18px 0 4px">Loading your data…</p>
-  <p class="tip" style="margin:0">Tap the roti if you want to play. Otherwise we'll open in a moment.</p>
-  <div id="rgPlay" hidden>
-    <div class="gauge"><div class="gzone"></div><div id="needle" class="needle"></div></div>
-    <p id="rgs" style="font-weight:800;margin:18px 0 4px">0 of 3</p>
-    <p id="rgMsg" class="tip" style="min-height:20px;margin:0 0 14px">Get ready…</p>
-    <button class="btn ghost2" id="rgSkip" hidden>Skip</button>
-  </div>
+<div id="loadov" class="ob" style="z-index:45"><div class="obi" style="text-align:center;padding-top:9vh">
+  <img src="loading-cat.gif" alt="" width="260" style="max-width:70vw;height:auto;border-radius:24px">
+  <p style="font-weight:800;font-size:20px;margin:12px 0 6px">Getting your day ready</p>
+  <p id="ldQuote" class="tip" style="margin:0 auto;max-width:300px;font-style:italic"></p>
+  <div class="lbar"><i></i></div>
 </div></div>
 <div id="auth" class="ob" hidden style="z-index:28"><div class="obi" id="authBody"></div></div>
 <div id="tour" class="ob" hidden style="z-index:25"><div class="obi" id="tourBody"></div></div>
@@ -2009,7 +2007,7 @@ async function afterLogin(){
   catch(e){ setAcct('Saving is paused (' + ((e && e.message) || 'no connection') + '). It will retry automatically.'); clearTimeout(retryT); retryT = setTimeout(runSync, 30000); }
   var hasLogs = Object.keys(S.days || {}).length > 0;
   if(S.profile || hasLogs) $('ob').hidden = true; else if($('ob').hidden) obOpen();
-  buildChips(); render(); rg.ready = true; $('rgLoad').textContent = ''; maybeHideLoad();
+  buildChips(); render(); rg.ready = true; maybeHideLoad();
 }
 async function authSubmit(mode){
   if(!sbClient){ setAuthMsg('Sign-in is not available right now.'); return; }
@@ -2030,54 +2028,16 @@ async function authSubmit(mode){
   if(!res.data.session){ setAuthMsg('Account created. Check your email to confirm, then sign in.'); return; }
   sbUser = res.data.session.user; $('auth').hidden = true; await afterLogin();
 }
-var rg = {pos: 0, dir: 1, hits: 0, done: false, ready: false, playing: false, minDone: false, last: 0, raf: null};
+var rg = {ready: false, minDone: false};
 function showLoad(){
   rg.ready = false; rg.minDone = false; $('loadov').hidden = false;
+  $('ldQuote').textContent = '“' + dailyQuote() + '”';
   setTimeout(function(){ rg.minDone = true; maybeHideLoad(); }, 2500);
 }
-function stopGame(){
-  rg.playing = false; if(rg.raf) cancelAnimationFrame(rg.raf);
-  $('rgPlay').hidden = true; $('rgSkip').hidden = true;
-}
 function maybeHideLoad(){
-  if(!rg.ready) return;
-  var close = rg.playing ? rg.done : rg.minDone;
-  if(close){ stopGame(); rg.done = false; rg.hits = 0; $('loadov').hidden = true; }
+  if(rg.ready && rg.minDone) $('loadov').hidden = true;
 }
-function gameTick(t){
-  if(!rg.playing) return;
-  var dt = rg.last ? Math.min(0.05, (t - rg.last) / 1000) : 0; rg.last = t;
-  rg.pos += rg.dir * (70 + rg.hits * 22) * dt;
-  if(rg.pos >= 100){ rg.pos = 100; rg.dir = -1; } else if(rg.pos <= 0){ rg.pos = 0; rg.dir = 1; }
-  $('needle').style.left = rg.pos + '%';
-  rg.raf = requestAnimationFrame(gameTick);
-}
-function startGame(){
-  if(rg.playing || rg.done) return;
-  rg.playing = true; rg.last = 0; rg.pos = 0; rg.dir = 1; rg.hits = 0;
-  $('rgs').textContent = '0 of 3'; $('rgPlay').hidden = false; $('rgMsg').textContent = 'Get ready…';
-  rg.raf = requestAnimationFrame(gameTick);
-  setTimeout(function(){ if(rg.playing && !rg.done) $('rgSkip').hidden = false; }, 4000);
-}
-function gameTap(){
-  if(rg.done) return;
-  if(!rg.playing){ startGame(); return; }
-  var roti = $('roti');
-  if(rg.pos >= 42 && rg.pos <= 58){
-    rg.hits++; $('rgs').textContent = rg.hits + ' of 3';
-    $('needle').classList.add('hit'); setTimeout(function(){ $('needle').classList.remove('hit'); }, 300);
-    roti.classList.remove('miss'); roti.classList.toggle('flip');
-    $('rgMsg').textContent = rg.hits < 3 ? 'Nice flip!' : 'Perfect! Almost there…';
-    if(rg.hits >= 3){ rg.done = true; setTimeout(maybeHideLoad, 700); }
-  } else {
-    roti.classList.remove('miss'); void roti.offsetWidth; roti.classList.add('miss');
-    $('rgMsg').textContent = 'Almost! Watch the green zone.';
-  }
-}
-function initGame(){
-  $('tawa').addEventListener('click', gameTap);
-  $('rgSkip').addEventListener('click', function(){ rg.done = true; maybeHideLoad(); });
-}
+function initGame(){}
 async function initAuth(){
   renderAuth(); showLoad(); dirty = lsGet('kcal-dirty', '') === '1';
   $('authBody').addEventListener('click', function(e){
