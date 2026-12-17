@@ -1,4 +1,4 @@
-const CACHE = 'kcal-v2';
+const CACHE = 'kcal-v3';
 const SHELL = ['./', 'index.html', 'loading.gif', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
   'splash-1179x2556.jpg', 'splash-1290x2796.jpg', 'splash-1170x2532.jpg', 'splash-1284x2778.jpg'];
 self.addEventListener('install', function(e){
