@@ -204,10 +204,32 @@ html,body,button,input,textarea,select,a,label{touch-action:manipulation}
 .lbar{position:relative;width:180px;height:6px;margin:22px auto 0;border-radius:6px;background:var(--accent-soft);overflow:hidden}
 .lbar i{position:absolute;top:0;bottom:0;width:40%;border-radius:6px;background:var(--accent);animation:lslide 1.2s ease-in-out infinite}
 @keyframes lslide{0%{left:-40%}100%{left:100%}}
+.runscreen{background:#000;color:#fff}
+.runwrap{position:relative;width:240px;height:260px;margin:0 auto;padding-top:20vh;display:flex;flex-direction:column;align-items:center}
+.runner{overflow:visible;display:block}
+.bobb{animation:bob .3s ease-in-out infinite alternate;transform-origin:center}
+@keyframes bob{from{transform:translateY(0)}to{transform:translateY(-4px)}}
+.arm,.leg{transform-box:view-box}
+.armA,.legA{transform-origin:106px 56px;animation:armA .6s ease-in-out infinite}
+.legA{transform-origin:94px 90px;animation:legA .6s ease-in-out infinite}
+.armB{transform-origin:106px 56px;animation:armB .6s ease-in-out infinite}
+.legB{transform-origin:94px 90px;animation:legB .6s ease-in-out infinite}
+@keyframes legA{0%,100%{transform:rotate(-32deg)}50%{transform:rotate(32deg)}}
+@keyframes legB{0%,100%{transform:rotate(32deg)}50%{transform:rotate(-32deg)}}
+@keyframes armA{0%,100%{transform:rotate(30deg)}50%{transform:rotate(-30deg)}}
+@keyframes armB{0%,100%{transform:rotate(-30deg)}50%{transform:rotate(30deg)}}
+.streaks{position:relative;width:200px;height:80px;margin-top:-6px;overflow:hidden}
+.streaks i{position:absolute;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,#fff);opacity:0;animation:streak .75s linear infinite}
+@keyframes streak{0%{transform:translateX(160px);opacity:0}15%{opacity:.9}100%{transform:translateX(-120px);opacity:0}}
+.loadtxt{font-weight:800;font-size:18px;letter-spacing:.08em;margin:14px 0 0;color:#fff}
+.dots b{opacity:.15;animation:dot 1.2s infinite}
+.dots b:nth-child(2){animation-delay:.2s}.dots b:nth-child(3){animation-delay:.4s}
+@keyframes dot{0%,100%{opacity:.15}40%{opacity:1}}
+@media (prefers-reduced-motion: reduce){.runner *,.streaks i,.dots b{animation:none!important}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0f1211">
+<meta name="theme-color" content="#000000">
 </head>
 <body>
 <main>
@@ -339,11 +361,25 @@ html,body,button,input,textarea,select,a,label{touch-action:manipulation}
 
 
 <div id="qpop" class="ob" hidden style="z-index:22"><div class="obi" id="qpopBody"></div></div>
-<div id="loadov" class="ob" style="z-index:45"><div class="obi" style="text-align:center;padding-top:9vh">
-  <img src="loading-cat.gif" alt="" width="260" style="max-width:70vw;height:auto;border-radius:24px">
-  <p style="font-weight:800;font-size:20px;margin:12px 0 6px">Getting your day ready</p>
-  <p id="ldQuote" class="tip" style="margin:0 auto;max-width:300px;font-style:italic"></p>
-  <div class="lbar"><i></i></div>
+<div id="loadov" class="ob runscreen" style="z-index:45"><div class="runwrap">
+  <svg viewBox="0 0 200 150" width="220" height="165" class="runner" aria-hidden="true">
+    <g class="bobb">
+      <circle cx="112" cy="28" r="13" fill="#fff"/>
+      <line x1="108" y1="44" x2="94" y2="90" stroke="#fff" stroke-width="11" stroke-linecap="round"/>
+      <g class="arm armA"><line x1="106" y1="56" x2="128" y2="74" stroke="#fff" stroke-width="8" stroke-linecap="round"/><line x1="128" y1="74" x2="146" y2="66" stroke="#fff" stroke-width="7" stroke-linecap="round"/></g>
+      <g class="arm armB"><line x1="106" y1="56" x2="84" y2="72" stroke="#fff" stroke-width="8" stroke-linecap="round"/><line x1="84" y1="72" x2="72" y2="62" stroke="#fff" stroke-width="7" stroke-linecap="round"/></g>
+      <g class="leg legA"><line x1="94" y1="90" x2="116" y2="114" stroke="#fff" stroke-width="9" stroke-linecap="round"/><line x1="116" y1="114" x2="130" y2="132" stroke="#fff" stroke-width="8" stroke-linecap="round"/></g>
+      <g class="leg legB"><line x1="94" y1="90" x2="74" y2="112" stroke="#fff" stroke-width="9" stroke-linecap="round"/><line x1="74" y1="112" x2="60" y2="126" stroke="#fff" stroke-width="8" stroke-linecap="round"/></g>
+    </g>
+  </svg>
+  <div class="streaks">
+    <i style="top:6px;left:0;width:70px;animation-delay:0s"></i>
+    <i style="top:20px;left:30px;width:44px;animation-delay:.25s"></i>
+    <i style="top:36px;left:10px;width:90px;animation-delay:.5s"></i>
+    <i style="top:52px;left:50px;width:34px;animation-delay:.12s"></i>
+    <i style="top:68px;left:20px;width:60px;animation-delay:.38s"></i>
+  </div>
+  <p class="loadtxt">Loading<span class="dots"><b>.</b><b>.</b><b>.</b></span></p>
 </div></div>
 <div id="auth" class="ob" hidden style="z-index:28"><div class="obi" id="authBody"></div></div>
 <div id="tour" class="ob" hidden style="z-index:25"><div class="obi" id="tourBody"></div></div>
@@ -2031,7 +2067,6 @@ async function authSubmit(mode){
 var rg = {ready: false, minDone: false};
 function showLoad(){
   rg.ready = false; rg.minDone = false; $('loadov').hidden = false;
-  $('ldQuote').textContent = '“' + dailyQuote() + '”';
   setTimeout(function(){ rg.minDone = true; maybeHideLoad(); }, 2500);
 }
 function maybeHideLoad(){
