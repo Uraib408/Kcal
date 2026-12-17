@@ -297,7 +297,7 @@ html,body,button,input,textarea,select,a,label{touch-action:manipulation}
   </div>
   <div id="vSet" hidden>
   <section class="card" id="profCard"></section>
-  <section class="card"><h2>Account</h2><p class="tip" id="acct" style="margin:0 0 10px">Not signed in</p><div class="row"><button class="btn ghost2" id="syncNow" style="flex:1">Sync now</button><button class="btn ghost2" id="signOut" style="flex:1">Sign out</button></div></section>
+  <section class="card"><h2>Account</h2><p class="tip" id="acct" style="margin:0 0 10px">Not signed in</p><div class="row"><button class="btn ghost2" id="signOut" style="flex:1">Sign out</button></div></section>
   <section class="card"><h2>Share the app</h2><p class="tip" style="margin:0 0 10px">Send friends this link. They open it in Safari or Chrome and add it to their Home Screen.</p><div class="row"><button class="btn" id="shareApp" style="flex:1">Share app</button></div></section>
   <section class="card"><h2>Look</h2><div id="lookBody"></div></section>
   <section class="card">
@@ -1969,18 +1969,25 @@ async function cloudSync(){
   else if(dirty){ await cloudPush(); }
   sbSynced = true;
 }
+var retryT = null;
+function runSync(){
+  if(!sbClient || !sbUser) return Promise.resolve();
+  var p = sbSynced ? cloudPush() : cloudSync();
+  return p.catch(function(e){
+    setAcct('Saving is paused (' + ((e && e.message) || 'no connection') + '). It will retry automatically.');
+    clearTimeout(retryT); retryT = setTimeout(runSync, 30000);
+  });
+}
 function cloudQueue(){
   if(!sbSynced) return;
   clearTimeout(pushT);
-  pushT = setTimeout(function(){
-    cloudPush().catch(function(){ setAcct('Not saved to your account yet. Tap Sync now when you are online.'); });
-  }, 800);
+  pushT = setTimeout(runSync, 800);
 }
 async function afterLogin(){
   $('loadov').hidden = false;
   setAcct('Signed in as ' + (sbUser.email || 'your account') + '. Syncing…');
   try{ await cloudSync(); }
-  catch(e){ setAcct('Could not sync yet. Your logs are saved on this phone. Tap Sync now to retry.'); }
+  catch(e){ setAcct('Saving is paused (' + ((e && e.message) || 'no connection') + '). It will retry automatically.'); clearTimeout(retryT); retryT = setTimeout(runSync, 30000); }
   var hasLogs = Object.keys(S.days || {}).length > 0;
   if(S.profile || hasLogs) $('ob').hidden = true; else if($('ob').hidden) obOpen();
   buildChips(); render(); $('loadov').hidden = true;
@@ -2034,15 +2041,10 @@ function initAccount(){
     try{ await navigator.clipboard.writeText(text + ' ' + url); toast('Link copied. Paste it to your friends.'); }
     catch(e){ toast(url); }
   });
-  $('syncNow').addEventListener('click', async function(){
-    if(!sbClient){ setAcct('Sign-in is not available. Check your connection and reload.'); return; }
-    if(!sbUser){ setAcct('You are signed out. Sign in to sync.'); $('auth').hidden = false; return; }
-    setAcct('Syncing…');
-    try{ await cloudSync(); buildChips(); render(); }
-    catch(e){ setAcct('Sync failed. Your logs are still on this phone. Try again when you are online.'); }
-  });
+  setInterval(function(){ if(sbSynced) runSync(); }, 60000);
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible' && sbUser) runSync(); });
   $('signOut').addEventListener('click', async function(){
-    if(!confirm('Sign out? Tap Sync now first if you see a "Not saved" message. This phone will then be cleared, and your data stays in your account.')) return;
+    if(!confirm('Sign out? Your logs are saved to your account. This phone will then be cleared.')) return;
     signingOut = true;
     try{ if(sbClient) await sbClient.auth.signOut(); }catch(e){}
     try{ localStorage.removeItem(KEY); }catch(e){}
