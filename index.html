@@ -234,7 +234,8 @@ html,body,button,input,textarea,select,a,label{touch-action:manipulation}
 details summary{cursor:pointer;font-weight:700;color:var(--mute)}
 @keyframes exPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
 @media (prefers-reduced-motion: reduce){.exi{animation:none}}
-.sugpill{border:0;border-radius:999px;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:800;font-size:12px;padding:6px 12px;margin:0 0 8px;cursor:pointer}
+.sugpill{position:absolute;top:16px;right:18px;z-index:2;border:0;border-radius:999px;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:800;font-size:13px;padding:7px 13px;margin:0;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.card.hero{position:relative}
 .sugpill:active{transform:scale(.96)}
 .sugov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:36;display:flex;align-items:center;justify-content:center;padding:24px}
 .sugbox{position:relative;background:var(--accent);color:var(--on-accent);width:100%;max-width:330px;max-height:70vh;overflow-y:auto;border-radius:22px;padding:44px 16px 16px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
@@ -270,7 +271,7 @@ details summary{cursor:pointer;font-weight:700;color:var(--mute)}
 
   <section class="card hero">
     <div class="ringbox"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="rb" cx="60" cy="60" r="52"/><circle class="rf" id="rf" cx="60" cy="60" r="52"/></svg><div class="rc" id="rpct"></div></div>
-    <div>
+    <div style="padding-top:44px">
       <button id="sugBtn" class="sugpill" type="button">What can I eat?</button>
       <div class="left" id="left"></div>
       <div class="bar" id="bar"></div>
