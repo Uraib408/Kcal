@@ -582,7 +582,7 @@ function renderReport(){
   $('rDays').innerHTML = rows;
 }
 
-var LIB = [['Roti, 1',110,3],['Paratha, plain, 1',260,5],['Naan, plain, 1',260,8],['Cooked rice, 1 cup',205,4],['Pulao, 1 plate',500,12],['Biryani, 1 plate',600,22],['Lentil curry (daal), 1 bowl',180,10],['Chickpea curry, 1 bowl',250,12],['Vegetable curry, 1 bowl',150,4],['Chicken curry, 1 bowl',320,28],['Grilled chicken breast, 150 g',250,46],['Beef or mutton curry, 1 bowl',380,28],['Fish fillet, 150 g',220,30],['Egg, 1 whole',70,6],['Omelette, 2 eggs',200,13],['Plain yogurt, 200 g',125,7],['Milk, 1 glass',150,8],['Milk tea with sugar',130,3],['Coffee with milk and sugar',100,2],['Whey protein with water',120,24],['Oatmeal, 1 bowl',250,9],['Bread slice',80,3],['Peanut butter, 1 tbsp',95,4],['Banana',105,1],['Apple',95,0],['Almonds, 20 g',120,4],['Peanuts, 30 g',170,8],['Roasted chickpeas, 30 g',110,6],['Biscuits, 2',80,1],['Samosa, 1',260,5],['Fries, medium',380,4],['Burger',550,25],['Pizza slice',285,12],['Soft drink, 1 can',140,0],['Fruit juice, 1 glass',110,1],['Salad bowl',30,1],['Sugar, 1 tbsp',48,0]];
+var LIB = [['Roti, 1',110,3],['Naan, plain, 1',260,8],['Cooked rice, 1 cup',205,4],['Pulao, 1 plate',500,12],['Biryani, 1 plate',600,22],['Lentil curry (daal), 1 bowl',180,10],['Chickpea curry, 1 bowl',250,12],['Vegetable curry, 1 bowl',150,4],['Chicken curry, 1 bowl',320,28],['Grilled chicken breast, 150 g',250,46],['Beef or mutton curry, 1 bowl',380,28],['Fish fillet, 150 g',220,30],['Egg, 1 whole',70,6],['Omelette, 2 eggs',200,13],['Plain yogurt, 200 g',125,7],['Milk, 1 glass',150,8],['Milk tea with sugar',130,3],['Coffee with milk and sugar',100,2],['Whey protein with water',120,24],['Oatmeal, 1 bowl',250,9],['Bread slice',80,3],['Peanut butter, 1 tbsp',95,4],['Banana',105,1],['Apple',95,0],['Almonds, 20 g',120,4],['Peanuts, 30 g',170,8],['Roasted chickpeas, 30 g',110,6],['Biscuits, 2',80,1],['Samosa, 1',260,5],['Fries, medium',380,4],['Burger',550,25],['Pizza slice',285,12],['Soft drink, 1 can',140,0],['Fruit juice, 1 glass',110,1],['Salad bowl',30,1],['Sugar, 1 tbsp',48,0]];
 var ACTS = [[1.2,'Mostly sitting, little exercise'],[1.375,'Light: walking or exercise 1-3 days a week'],[1.55,'Active: gym, jogging or sport 3-5 days a week'],[1.725,'Very active: hard training 6-7 days a week, or a physical job']];
 var OB = null;
 
@@ -726,7 +726,7 @@ function initOb(){
 }
 
 var FDB = [
-['Roti (chapati)',270,8.5,'1 roti',42],['Paratha, plain',330,7,'1 paratha',80],['Aloo paratha',290,6,'1 paratha',120],['Naan, plain',290,9,'1 naan',90],['Keema naan',340,12,'1 naan',170],['Puri',400,7,'1 puri',35],['Tandoori roti',260,8,'1 roti',60],['Sheermal',330,8,'1 piece',100],['White bread',265,9,'1 slice',30],
+['Roti (chapati)',270,8.5,'1 roti',42],['Aloo paratha',290,6,'1 paratha',120],['Naan, plain',290,9,'1 naan',90],['Keema naan',340,12,'1 naan',170],['Puri',400,7,'1 puri',35],['Tandoori roti',260,8,'1 roti',60],['Sheermal',330,8,'1 piece',100],['White bread',265,9,'1 slice',30],
 ['Boiled rice',130,2.7,'1 plate',200],['Chicken biryani',195,8,'1 plate',350],['Beef biryani',205,9,'1 plate',350],['Mutton pulao (yakhni)',185,7.5,'1 plate',300],['Chicken pulao',180,8,'1 plate',300],['Pea and potato pulao',165,3.5,'1 plate',300],['Egg fried rice',180,6,'1 plate',300],['Khichdi',140,5,'1 bowl',250],['Zarda (sweet rice)',220,2.5,'1 plate',150],
 ['Chicken karahi',190,17,'1 serving',250],['Chicken curry (salan)',150,12,'1 bowl',250],['Chicken korma',190,14,'1 bowl',250],['Chicken handi',200,15,'1 serving',250],['Mutton karahi',250,17,'1 serving',250],['Mutton curry',220,15,'1 bowl',250],['Beef curry',200,16,'1 bowl',250],['Nihari',190,12,'1 bowl',300],['Haleem',150,9,'1 bowl',300],['Paya',130,10,'1 bowl',300],['Keema (mince curry)',230,15,'1 plate',200],['Keema matar',200,13,'1 plate',200],['Chapli kebab',260,15,'1 kebab',100],['Seekh kebab',250,17,'1 piece',60],['Shami kebab',220,14,'1 piece',50],['Chicken tikka',170,24,'1 serving',200],['Chicken malai boti',200,20,'1 serving',200],['Mutton chops',280,22,'1 serving',150],['Fried chicken',270,21,'1 piece',110],['Grilled chicken breast',165,31,'1 serving',150],['Fish fry',230,18,'1 piece',150],['Fish curry',140,14,'1 bowl',250],
 ['Boiled egg',155,13,'1 egg',50],['Fried egg',200,13,'1 egg',50],['Omelette (2 eggs)',195,11,'1 omelette',120],['Anda bhurji (egg masala)',190,11,'1 serving',150],
@@ -853,6 +853,10 @@ function toFDB(f){
   return g ? [f[0], f[1]/g*100, f[2]/g*100, g + ' g', g, 1] : [f[0], f[1], f[2], '1 portion', 100, 2];
 }
 var DB5 = [
+['Besan ki roti',280,10,310,9.5,'1 roti',50],
+['Palak saag',90,3.5,120,3.3,'1 bowl',200],
+['Aloo palak',110,2.5,140,2.4,'1 bowl',200],
+['Methi bhaji',95,3.5,125,3.3,'1 bowl',150],
 ['Aloo samosa',290,7,335,6.9,'1 samosa',70],
 ['Chana chaat',150,7,175,6.6,'1 plate',200],
 ['Chicken karahi',210,15,260,13.5,'1 serving',250],
@@ -1097,7 +1101,7 @@ var DB5 = [
 ['Zeera raita',70,3.2,85,3.1,'1 bowl',150],
 ['Daal gosht',170,11,210,10.5,'1 bowl',200],
 ['Fried rice Pakistani',210,5,250,4.8,'1 plate',300],
-['Paratha plain',330,7,380,6.9,'1 paratha',100],
+['Paratha plain',290,6.5,340,6.3,'1 paratha',80],
 ['Moong daal halwa',300,5,335,5,'1 bowl',200],
 ['Cream roll',380,7,410,7,'1 roll',120],
 ['Pear',57,0.4,57,0.4,'1 fruit',150],
@@ -1355,10 +1359,17 @@ var DB5 = [
 var CM = 'home';
 try{ CM = localStorage.getItem('kcal-cm') === 'rest' ? 'rest' : 'home'; }catch(e){}
 var DBN = null;
+var FSTOP = {plain:1,with:1,cooked:1,boiled:1,style:1,homemade:1,home:1,bowl:1,plate:1,serving:1,piece:1,pieces:1,cup:1,glass:1,one:1,g:1,tbsp:1,slice:1,can:1,no:1,sugar:1,medium:1,regular:1,small:1,large:1,whole:1,tikka:1,a:1,the:1,and:1,of:1};
+function fkey(n){
+  var t = String(n).toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z ]/g, ' ').split(/\s+/).filter(function(x){ return x && !FSTOP[x]; });
+  t.sort(); return t.filter(function(x, i){ return i === 0 || t[i - 1] !== x; }).join(' ');
+}
 function allFoods(){
-  if(!DBN){ DBN = {}; DB5.forEach(function(d){ DBN[d[0].toLowerCase()] = 1; }); }
-  var r = CM === 'rest', mine = DB5.map(function(d){ return [d[0], r ? d[3] : d[1], r ? d[4] : d[2], d[5], d[6], 3]; });
-  return FDB.filter(function(f){ return !DBN[f[0].toLowerCase()]; }).concat(mine, (S.archive || []).map(toFDB));
+  var r = CM === 'rest', seen = {}, mine = [];
+  DB5.forEach(function(d){ var k = fkey(d[0]); if(k && seen[k]) return; if(k) seen[k] = 1; mine.push([d[0], r ? d[3] : d[1], r ? d[4] : d[2], d[5], d[6], 3]); });
+  var base = [];
+  FDB.forEach(function(f){ var k = fkey(f[0]); if(k && seen[k]) return; if(k) seen[k] = 1; base.push(f); });
+  return base.concat(mine, (S.archive || []).map(toFDB));
 }
 function dbBoth(name){
   for(var i = 0; i < DB5.length; i++){ if(DB5[i][0] === name) return DB5[i]; }
