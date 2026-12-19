@@ -243,6 +243,8 @@ details summary{cursor:pointer;font-weight:700;color:var(--mute)}
 .sugbox .tip{color:var(--on-accent);opacity:.85}
 .sugbox .chips button{background:rgba(127,127,127,.28);color:var(--on-accent);border:0}
 .sugbox .chips button span{color:var(--on-accent);opacity:.9}
+.fgov{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:40;display:flex;align-items:center;justify-content:center;padding:24px}
+.fgbox{background:var(--card);color:var(--ink);width:100%;max-width:340px;border-radius:22px;padding:22px 18px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
 .sugx{position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:#000;color:#fff;font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
 </style>
 <link rel="manifest" href="manifest.json">
@@ -398,6 +400,7 @@ details summary{cursor:pointer;font-weight:700;color:var(--mute)}
 <div id="qpop" class="ob" hidden style="z-index:22"><div class="obi" id="qpopBody"></div></div>
 <div id="loadov" class="ob loadgif" style="z-index:45"><img id="loadimg" src="loading.gif?v=3" alt="Loading Kcal" class="loadimg"></div>
 <div id="auth" class="ob" hidden style="z-index:28"><div class="obi" id="authBody"></div></div>
+<div id="forgotOv" class="fgov" hidden><div class="fgbox"><h2 style="margin:0 0 6px;font-size:20px;text-transform:none;letter-spacing:0;color:var(--ink)">Reset your password</h2><p class="tip" style="margin:0 0 12px">Enter the email you signed up with. We will send a reset link to it.</p><input id="fgEmail" type="email" inputmode="email" autocomplete="email" placeholder="Email" style="width:100%"><p id="fgMsg" class="tip" style="min-height:20px;margin:10px 0 0"></p><div class="row" style="margin-top:12px"><button class="btn ghost2" id="fgCancel" style="flex:1">Cancel</button><button class="btn" data-fg="send" style="flex:1">Send reset link</button></div></div></div>
 <div id="tour" class="ob" hidden style="z-index:25"><div class="obi" id="tourBody"></div></div>
 <div id="toast" class="toast" hidden></div>
 <div id="amt" class="sheet" hidden><div class="shbk" data-close="1"></div><div class="shbox" id="amtBody"></div></div>
@@ -2040,10 +2043,15 @@ function renderAuth(){
     '<input id="aPass" type="password" autocomplete="current-password" placeholder="Password (6+ characters)" style="width:100%">' +
     '<p id="authMsg" class="tip" style="min-height:20px;margin:10px 0 0"></p>' +
     '<div class="row" style="margin-top:12px"><button class="btn" data-auth="in" style="flex:1">Sign in</button></div>' +
-    '<p id="authNew" style="margin:14px 0 0;text-align:center" hidden></p>' +
+    '<div class="row" style="margin-top:10px"><button class="btn ghost2" data-auth="up" style="flex:1">Create a new account</button></div>' +
     '<p style="margin:14px 0 0;text-align:center"><button class="linkbtn" data-auth="forgot">Forgot password?</button></p>';
 }
-function renderNewPass(){
+function renderForgot(){
+  $('fgEmail').value = ($('aEmail') && $('aEmail').value.trim()) || '';
+  $('fgMsg').textContent = '';
+  $('forgotOv').hidden = false;
+  setTimeout(function(){ $('fgEmail').focus(); }, 60);
+}function renderNewPass(){
   $('authBody').innerHTML = '<h1 style="font-size:26px;margin:0 0 6px">Set a new password</h1>' +
     '<p class="tip" style="margin:0 0 14px">Choose a password of at least 6 characters.</p>' +
     '<input id="np1" type="password" autocomplete="new-password" placeholder="New password" style="width:100%;margin-bottom:8px">' +
@@ -2105,14 +2113,7 @@ async function afterLogin(){
 }
 async function authSubmit(mode){
   if(!sbClient){ setAuthMsg('Sign-in is not available right now.'); return; }
-  if(mode === 'forgot'){
-    var fe = $('aEmail') ? $('aEmail').value.trim() : '';
-    if(!fe){ setAuthMsg('Type your email above, then tap Forgot password again.'); return; }
-    setAuthMsg('Please wait…');
-    try{ await sbClient.auth.resetPasswordForEmail(fe, {redirectTo: 'https://uraib408.github.io/Kcal/'}); }catch(e){}
-    setAuthMsg('If an account exists for that email, a reset link is on its way. Check your inbox and spam folder.');
-    return;
-  }
+  if(mode === 'forgot'){ renderForgot(); return; }
   if(mode === 'setpw'){
     var p1 = $('np1').value, p2 = $('np2').value;
     if(p1.length < 6){ setAuthMsg('Use at least 6 characters.'); return; }
@@ -2132,9 +2133,9 @@ async function authSubmit(mode){
     var msg = (res.error.message || '').toLowerCase();
     if(mode === 'up' && /already|registered|exists/.test(msg)){
       setAuthMsg('This email already has an account, so nothing was changed. Tap Sign in with your existing password instead.');
-      $('authNew').hidden = true; return;
+      setAuthMsg('This email already has an account, so nothing was changed. Tap Sign in with your existing password instead.'); return;
     }
-    if(mode === 'in'){ setAuthMsg('We could not sign you in with that email and password. If you are new, create an account below.'); showNewLink(); }
+    if(mode === 'in'){ setAuthMsg('We could not sign you in with that email and password. If you are new, tap Create a new account.'); }
     else setAuthMsg(res.error.message);
     return;
   }
@@ -2236,6 +2237,19 @@ function initSug(){
   $('sugClose').addEventListener('click', function(){ $('sugOv').hidden = true; });
   $('sugOv').addEventListener('click', function(e){ if(e.target === $('sugOv')) $('sugOv').hidden = true; });
 }
+function initForgot(){
+  $('fgCancel').addEventListener('click', function(){ $('forgotOv').hidden = true; });
+  $('forgotOv').addEventListener('click', function(e){ if(e.target === $('forgotOv')) $('forgotOv').hidden = true; });
+  $('forgotOv').addEventListener('click', async function(e){
+    if(!e.target.closest('[data-fg="send"]')) return;
+    var fe = $('fgEmail').value.trim();
+    if(!fe){ $('fgMsg').textContent = 'Type your email first.'; return; }
+    if(!sbClient){ $('fgMsg').textContent = 'Sign-in is not available right now. Check your connection.'; return; }
+    $('fgMsg').textContent = 'Please wait…';
+    try{ await sbClient.auth.resetPasswordForEmail(fe, {redirectTo: 'https://uraib408.github.io/Kcal/'}); }catch(err){}
+    $('fgMsg').textContent = 'If an account exists for that email, a reset link is on its way. Check your inbox and spam folder.';
+  });
+}
 function initAccount(){
   initSug();
   initWork();
@@ -2283,6 +2297,7 @@ function initAccount(){
   initQuote();
   initAccount();
   initGame();
+  initForgot();
   initAuth();
   if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(function(){}); }
   initAmt();
