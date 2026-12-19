@@ -2089,16 +2089,23 @@ async function cloudSync(){
   sbSynced = true;
 }
 var retryT = null;
+function explainErr(e){
+  var m = String((e && e.message) || '');
+  if(/permission denied/i.test(m)) return 'Saving is paused: the database permission is missing. Run fix-permissions.sql in Supabase.';
+  if(/row-level security/i.test(m)) return 'Saving is paused: the database rules are blocking this account.';
+  if(/fetch|network|failed to/i.test(m)) return 'Saving is paused: no internet connection.';
+  return 'Saving is paused (' + (m || 'unknown error') + ').';
+}
 function runSync(){
   if(!sbClient || !sbUser) return Promise.resolve();
   var p = sbSynced ? cloudPush() : cloudSync();
   return p.catch(function(e){
-    setAcct('Saving is paused (' + ((e && e.message) || 'no connection') + '). It will retry automatically.');
+    setAcct(explainErr(e) + ' It will retry automatically.');
     clearTimeout(retryT); retryT = setTimeout(runSync, 30000);
   });
 }
 function cloudQueue(){
-  if(!sbSynced) return;
+  if(!sbUser) return;
   clearTimeout(pushT);
   pushT = setTimeout(runSync, 800);
 }
@@ -2106,7 +2113,7 @@ async function afterLogin(){
   showLoad();
   setAcct('Signed in as ' + (sbUser.email || 'your account') + '. Syncing…');
   try{ await cloudSync(); }
-  catch(e){ setAcct('Saving is paused (' + ((e && e.message) || 'no connection') + '). It will retry automatically.'); clearTimeout(retryT); retryT = setTimeout(runSync, 30000); }
+  catch(e){ setAcct(explainErr(e) + ' It will retry automatically.'); clearTimeout(retryT); retryT = setTimeout(runSync, 30000); }
   var hasLogs = Object.keys(S.days || {}).length > 0;
   if(S.profile || hasLogs) $('ob').hidden = true; else if($('ob').hidden) obOpen();
   buildChips(); render(); rg.ready = true; maybeHideLoad();
@@ -2279,6 +2286,7 @@ function initAccount(){
   setInterval(function(){ if(sbSynced) runSync(); }, 60000);
   document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible' && sbUser) runSync(); });
   $('signOut').addEventListener('click', async function(){
+    if(dirty){ alert('Some changes are not saved to your account yet. Sign out is blocked so nothing is lost. Check the message in Settings → Account.'); return; }
     if(!confirm('Sign out? Your logs are saved to your account. This phone will then be cleared.')) return;
     signingOut = true;
     try{ if(sbClient) await sbClient.auth.signOut(); }catch(e){}
