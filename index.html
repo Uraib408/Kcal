@@ -2029,7 +2029,7 @@ function initQuote(){
 
 
 var SB_URL = 'https://nyorwdexycukkxshiefe.supabase.co', SB_KEY = 'sb_publishable_U2Cftu7tiDLwEh9MRKFwzQ_D5MYmhdF';
-var sbClient = null, sbUser = null, sbSynced = false, pushT = null, signingOut = false, dirty = false;
+var sbClient = null, sbUser = null, sbSynced = false, pushT = null, signingOut = false, dirty = false, recoveryMode = false;
 function setAcct(t){ var el = $('acct'); if(el) el.textContent = t; }
 function setAuthMsg(t){ var el = $('authMsg'); if(el) el.textContent = t; }
 function nowT(){ return new Date().toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}); }
@@ -2040,7 +2040,16 @@ function renderAuth(){
     '<input id="aPass" type="password" autocomplete="current-password" placeholder="Password (6+ characters)" style="width:100%">' +
     '<p id="authMsg" class="tip" style="min-height:20px;margin:10px 0 0"></p>' +
     '<div class="row" style="margin-top:12px"><button class="btn" data-auth="in" style="flex:1">Sign in</button></div>' +
-    '<p id="authNew" style="margin:14px 0 0;text-align:center" hidden></p>';
+    '<p id="authNew" style="margin:14px 0 0;text-align:center" hidden></p>' +
+    '<p style="margin:14px 0 0;text-align:center"><button class="linkbtn" data-auth="forgot">Forgot password?</button></p>';
+}
+function renderNewPass(){
+  $('authBody').innerHTML = '<h1 style="font-size:26px;margin:0 0 6px">Set a new password</h1>' +
+    '<p class="tip" style="margin:0 0 14px">Choose a password of at least 6 characters.</p>' +
+    '<input id="np1" type="password" autocomplete="new-password" placeholder="New password" style="width:100%;margin-bottom:8px">' +
+    '<input id="np2" type="password" autocomplete="new-password" placeholder="Type it again" style="width:100%">' +
+    '<p id="authMsg" class="tip" style="min-height:20px;margin:10px 0 0"></p>' +
+    '<div class="row" style="margin-top:12px"><button class="btn" data-auth="setpw" style="flex:1">Save new password</button></div>';
 }
 function showNewLink(){
   var el = $('authNew'); if(!el) return;
@@ -2096,6 +2105,25 @@ async function afterLogin(){
 }
 async function authSubmit(mode){
   if(!sbClient){ setAuthMsg('Sign-in is not available right now.'); return; }
+  if(mode === 'forgot'){
+    var fe = $('aEmail') ? $('aEmail').value.trim() : '';
+    if(!fe){ setAuthMsg('Type your email above, then tap Forgot password again.'); return; }
+    setAuthMsg('Please wait…');
+    try{ await sbClient.auth.resetPasswordForEmail(fe, {redirectTo: 'https://uraib408.github.io/Kcal/'}); }catch(e){}
+    setAuthMsg('If an account exists for that email, a reset link is on its way. Check your inbox and spam folder.');
+    return;
+  }
+  if(mode === 'setpw'){
+    var p1 = $('np1').value, p2 = $('np2').value;
+    if(p1.length < 6){ setAuthMsg('Use at least 6 characters.'); return; }
+    if(p1 !== p2){ setAuthMsg('The two passwords do not match.'); return; }
+    setAuthMsg('Saving…');
+    var ur = await sbClient.auth.updateUser({password: p1});
+    if(ur.error){ setAuthMsg(ur.error.message); return; }
+    recoveryMode = false; history.replaceState(null, '', location.pathname + location.search);
+    sbUser = ur.data.user; $('auth').hidden = true; renderAuth(); await afterLogin(); return;
+  }
+  if(!sbClient){ setAuthMsg('Sign-in is not available right now.'); return; }
   var em = $('aEmail').value.trim(), pw = $('aPass').value;
   if(!em || pw.length < 6){ setAuthMsg('Enter an email and a password of at least 6 characters.'); return; }
   setAuthMsg('Please wait…');
@@ -2135,14 +2163,17 @@ async function initAuth(){
   if(!window.supabase || !window.supabase.createClient){ rg.ready = true; maybeHideLoad(); $('auth').hidden = false; setAuthMsg('Sign-in could not load. Check your internet connection and reload.'); return; }
   sbClient = window.supabase.createClient(SB_URL, SB_KEY, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'kcal-auth'}});
   sbClient.auth.onAuthStateChange(function(ev, session){
+    if(ev === 'PASSWORD_RECOVERY'){ recoveryMode = true; $('auth').hidden = false; renderNewPass(); return; }
     if(session){ sbUser = session.user; return; }
     if(ev === 'SIGNED_OUT' && !signingOut){
       sbUser = null; setAcct('You were signed out. Sign in again to sync. Your logs are still on this phone.');
       $('auth').hidden = false;
     }
   });
+  if(/type=recovery/.test(location.hash)){ recoveryMode = true; }
   try{
     var g = await sbClient.auth.getSession();
+    if(recoveryMode){ $('loadov').hidden = true; $('auth').hidden = false; renderNewPass(); return; }
     if(g.data && g.data.session){ sbUser = g.data.session.user; await afterLogin(); return; }
   }catch(e){ setAuthMsg('Could not reach the server. Check your connection and reload.'); }
   rg.ready = true; maybeHideLoad(); $('auth').hidden = false;
