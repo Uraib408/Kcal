@@ -246,6 +246,17 @@ details summary{cursor:pointer;font-weight:700;color:var(--mute)}
 .fgov{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:40;display:flex;align-items:center;justify-content:center;padding:24px}
 .fgbox{background:var(--card);color:var(--ink);width:100%;max-width:340px;border-radius:22px;padding:22px 18px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
 .sugx{position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:#000;color:#fff;font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.envwrap{display:flex;justify-content:center;margin:4px 0 14px;animation:envBob 2.6s ease-in-out infinite}
+.env{overflow:visible}
+.env-back{fill:var(--accent-soft)}
+.env-front{fill:var(--accent)}
+.env-flap{fill:var(--accent);transform-origin:60px 16px;transform-box:view-box;animation:flapOpen 1s ease-out .3s both}
+.env-letter{fill:#fff;transform-box:view-box;animation:letterOut 1.1s ease-out .8s both}
+.env-line{stroke:var(--mute);stroke-width:3;stroke-linecap:round;opacity:.6}
+@keyframes flapOpen{from{transform:scaleY(1)}to{transform:scaleY(-.55)}}
+@keyframes letterOut{from{transform:translateY(24px)}to{transform:translateY(-10px)}}
+@keyframes envBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@media (prefers-reduced-motion: reduce){.envwrap,.env-flap,.env-letter{animation:none!important}}
 </style>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#fefefe">
@@ -400,7 +411,7 @@ details summary{cursor:pointer;font-weight:700;color:var(--mute)}
 <div id="qpop" class="ob" hidden style="z-index:22"><div class="obi" id="qpopBody"></div></div>
 <div id="loadov" class="ob loadgif" style="z-index:45"><img id="loadimg" src="loading.gif?v=3" alt="Loading Kcal" class="loadimg"></div>
 <div id="auth" class="ob" hidden style="z-index:28"><div class="obi" id="authBody"></div></div>
-<div id="forgotOv" class="fgov" hidden><div class="fgbox"><h2 style="margin:0 0 6px;font-size:20px;text-transform:none;letter-spacing:0;color:var(--ink)">Reset your password</h2><p class="tip" style="margin:0 0 12px">Enter the email you signed up with. We will send a reset link to it.</p><input id="fgEmail" type="email" inputmode="email" autocomplete="email" placeholder="Email" style="width:100%"><p id="fgMsg" class="tip" style="min-height:20px;margin:10px 0 0"></p><div class="row" style="margin-top:12px"><button class="btn ghost2" id="fgCancel" style="flex:1">Cancel</button><button class="btn" data-fg="send" style="flex:1">Send reset link</button></div></div></div>
+<div id="forgotOv" class="fgov" hidden><div class="fgbox" id="fgBox"></div></div>
 <div id="tour" class="ob" hidden style="z-index:25"><div class="obi" id="tourBody"></div></div>
 <div id="toast" class="toast" hidden></div>
 <div id="amt" class="sheet" hidden><div class="shbk" data-close="1"></div><div class="shbox" id="amtBody"></div></div>
@@ -2036,6 +2047,77 @@ var sbClient = null, sbUser = null, sbSynced = false, pushT = null, signingOut =
 function setAcct(t){ var el = $('acct'); if(el) el.textContent = t; }
 function setAuthMsg(t){ var el = $('authMsg'); if(el) el.textContent = t; }
 function nowT(){ return new Date().toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}); }
+var fgStep = 1, fgSentTo = '';
+function pwRules(p){ return [p.length >= 8, /[A-Z]/.test(p), /[a-z]/.test(p), /[0-9]/.test(p), /[^A-Za-z0-9]/.test(p)]; }
+function pwValid(p1, p2){ return pwRules(p1).every(Boolean) && p1 === p2; }
+function drawForgot(){
+  var b = $('fgBox');
+  if(fgStep === 1){
+    b.innerHTML = '<h2 class="fgT">Forgot password?</h2>' +
+      '<p class="tip" style="margin:0 0 14px">Enter the email linked to your account and we will send you a reset link.</p>' +
+      '<label class="fgL">Email address</label><input id="fgEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" style="width:100%">' +
+      '<p id="fgMsg" class="tip" style="min-height:20px;margin:10px 0 0"></p>' +
+      '<button class="btn fgbtn" data-fg="send">Continue</button>' +
+      '<p style="margin:12px 0 0;text-align:center"><button class="linkbtn" data-fg="cancel">Back to sign in</button></p>';
+    $('fgEmail').value = ($('aEmail') && $('aEmail').value.trim()) || '';
+    setTimeout(function(){ var fe = $('fgEmail'); if(fe) fe.focus(); }, 60);
+  } else {
+    b.innerHTML = '<div class="envwrap"><svg class="env" viewBox="0 0 120 92" width="132" height="101" aria-hidden="true"><rect x="8" y="16" width="104" height="70" rx="8" class="env-back"/><rect x="22" y="10" width="76" height="60" rx="4" class="env-letter"/><line x1="32" y1="24" x2="88" y2="24" class="env-line"/><line x1="32" y1="34" x2="78" y2="34" class="env-line"/><line x1="32" y1="44" x2="84" y2="44" class="env-line"/><path d="M8 86 L8 42 L60 66 L112 42 L112 86 Z" class="env-front"/><path d="M8 16 L60 54 L112 16 Z" class="env-flap"/></svg></div><h2 class="fgT" style="text-align:center">Check your email</h2>' +
+      '<p class="tip" style="text-align:center;margin:0 0 14px">We sent a reset link to <b>' + esc(fgSentTo) + '</b>. Tap the link in the email to set a new password.</p>' +
+      '<p class="tip" style="text-align:center;margin:0 0 14px">Nothing in your inbox? Check spam, or wait a few minutes.</p>' +
+      '<p id="fgMsg" class="tip" style="min-height:20px;text-align:center;margin:0 0 10px"></p>' +
+      '<button class="btn fgbtn" data-fg="cancel">Back to sign in</button>' +
+      '<p style="margin:12px 0 0;text-align:center"><button class="linkbtn" data-fg="resend">Resend link</button></p>';
+  }
+}
+function renderForgot(){ fgStep = 1; drawForgot(); $('forgotOv').hidden = false; }
+async function sendReset(email){
+  if(!sbClient){ $('fgMsg').textContent = 'Sign-in is not available right now. Check your connection.'; return false; }
+  try{ await sbClient.auth.resetPasswordForEmail(email, {redirectTo: 'https://uraib408.github.io/Kcal/'}); }catch(err){}
+  return true;
+}
+function initForgot(){
+  $('forgotOv').addEventListener('click', async function(e){
+    var t = e.target.closest('[data-fg]'); if(!t){ if(e.target === $('forgotOv')) $('forgotOv').hidden = true; return; }
+    var act = t.getAttribute('data-fg');
+    if(act === 'cancel'){ $('forgotOv').hidden = true; return; }
+    if(act === 'send'){
+      var fe = ($('fgEmail').value || '').trim();
+      if(!/^\S+@\S+\.\S+$/.test(fe)){ $('fgMsg').textContent = 'Enter a valid email address.'; return; }
+      $('fgMsg').textContent = 'Sending…';
+      await sendReset(fe); fgSentTo = fe; fgStep = 2; drawForgot(); return;
+    }
+    if(act === 'resend'){
+      $('fgMsg').textContent = 'Sending…';
+      await sendReset(fgSentTo); $('fgMsg').textContent = 'A new link has been sent.';
+    }
+  });
+}
+function renderNewPass(){
+  $('authBody').innerHTML = '<h1 style="font-size:26px;margin:0 0 6px">Create new password</h1>' +
+    '<p class="tip" style="margin:0 0 12px">Choose a strong password you have not used before.</p>' +
+    '<input id="np1" type="password" autocomplete="new-password" placeholder="New password" style="width:100%;margin-bottom:8px">' +
+    '<ul id="pwRules" style="list-style:none;margin:0 0 10px;padding:0;font-size:13px;color:var(--mute)">' +
+      '<li data-rule="0">○ At least 8 characters</li><li data-rule="1">○ One uppercase letter</li><li data-rule="2">○ One lowercase letter</li><li data-rule="3">○ One number</li><li data-rule="4">○ One special character</li></ul>' +
+    '<input id="np2" type="password" autocomplete="new-password" placeholder="Confirm password" style="width:100%">' +
+    '<p id="authMsg" class="tip" style="min-height:20px;margin:10px 0 0"></p>' +
+    '<div class="row" style="margin-top:12px"><button class="btn" id="npBtn" data-auth="setpw" style="flex:1" disabled>Reset password</button></div>';
+  $('authBody').addEventListener('input', npCheck);
+}
+function npCheck(){
+  if(!$('np1')) return;
+  var p1 = $('np1').value, p2 = $('np2').value, r = pwRules(p1);
+  r.forEach(function(ok, i){
+    var li = document.querySelector('#pwRules [data-rule="' + i + '"]');
+    if(li){ li.textContent = (ok ? '✓ ' : '○ ') + li.textContent.replace(/^[✓○] /, ''); li.style.color = ok ? 'var(--accent)' : 'var(--mute)'; }
+  });
+  var b = $('npBtn'); if(b) b.disabled = !pwValid(p1, p2);
+}
+function renderSuccess(){
+  $('authBody').innerHTML = '<div class="fgIcon" style="text-align:center">✅</div><h1 style="font-size:26px;margin:0 0 8px;text-align:center">Password updated</h1>' +
+    '<p class="tip" style="text-align:center;margin:0 0 18px">Your password has been changed. Tap Continue to open the app.</p>' +
+    '<div class="row"><button class="btn" data-auth="done" style="flex:1">Continue</button></div>';
+}
 function renderAuth(){
   $('authBody').innerHTML = '<h1 style="font-size:26px;margin:0 0 6px">Sign in to Kcal Budget</h1>' +
     '<p class="tip" style="margin:0 0 14px">Your logs sync to your own account, so they follow you to any phone. Nobody else can see them.</p>' +
@@ -2045,24 +2127,6 @@ function renderAuth(){
     '<div class="row" style="margin-top:12px"><button class="btn" data-auth="in" style="flex:1">Sign in</button></div>' +
     '<div class="row" style="margin-top:10px"><button class="btn ghost2" data-auth="up" style="flex:1">Create a new account</button></div>' +
     '<p style="margin:14px 0 0;text-align:center"><button class="linkbtn" data-auth="forgot">Forgot password?</button></p>';
-}
-function renderForgot(){
-  $('fgEmail').value = ($('aEmail') && $('aEmail').value.trim()) || '';
-  $('fgMsg').textContent = '';
-  $('forgotOv').hidden = false;
-  setTimeout(function(){ $('fgEmail').focus(); }, 60);
-}function renderNewPass(){
-  $('authBody').innerHTML = '<h1 style="font-size:26px;margin:0 0 6px">Set a new password</h1>' +
-    '<p class="tip" style="margin:0 0 14px">Choose a password of at least 6 characters.</p>' +
-    '<input id="np1" type="password" autocomplete="new-password" placeholder="New password" style="width:100%;margin-bottom:8px">' +
-    '<input id="np2" type="password" autocomplete="new-password" placeholder="Type it again" style="width:100%">' +
-    '<p id="authMsg" class="tip" style="min-height:20px;margin:10px 0 0"></p>' +
-    '<div class="row" style="margin-top:12px"><button class="btn" data-auth="setpw" style="flex:1">Save new password</button></div>';
-}
-function showNewLink(){
-  var el = $('authNew'); if(!el) return;
-  el.hidden = false;
-  el.innerHTML = 'New here? <button class="linkbtn" data-auth="up">Click here to create a new account</button>';
 }
 function wipeLocal(){
   try{
@@ -2133,14 +2197,14 @@ async function authSubmit(mode){
   if(mode === 'forgot'){ renderForgot(); return; }
   if(mode === 'setpw'){
     var p1 = $('np1').value, p2 = $('np2').value;
-    if(p1.length < 6){ setAuthMsg('Use at least 6 characters.'); return; }
-    if(p1 !== p2){ setAuthMsg('The two passwords do not match.'); return; }
+    if(!pwValid(p1, p2)){ setAuthMsg('Check the password rules, and make sure both passwords match.'); return; }
     setAuthMsg('Saving…');
     var ur = await sbClient.auth.updateUser({password: p1});
     if(ur.error){ setAuthMsg(ur.error.message); return; }
     recoveryMode = false; history.replaceState(null, '', location.pathname + location.search);
-    sbUser = ur.data.user; $('auth').hidden = true; renderAuth(); await afterLogin(); return;
+    sbUser = ur.data.user; renderSuccess(); return;
   }
+  if(mode === 'done'){ $('auth').hidden = true; renderAuth(); await afterLogin(); return; }
   if(!sbClient){ setAuthMsg('Sign-in is not available right now.'); return; }
   var em = $('aEmail').value.trim(), pw = $('aPass').value;
   if(!em || pw.length < 6){ setAuthMsg('Enter an email and a password of at least 6 characters.'); return; }
@@ -2254,19 +2318,6 @@ function initSug(){
   });
   $('sugClose').addEventListener('click', function(){ $('sugOv').hidden = true; });
   $('sugOv').addEventListener('click', function(e){ if(e.target === $('sugOv')) $('sugOv').hidden = true; });
-}
-function initForgot(){
-  $('fgCancel').addEventListener('click', function(){ $('forgotOv').hidden = true; });
-  $('forgotOv').addEventListener('click', function(e){ if(e.target === $('forgotOv')) $('forgotOv').hidden = true; });
-  $('forgotOv').addEventListener('click', async function(e){
-    if(!e.target.closest('[data-fg="send"]')) return;
-    var fe = $('fgEmail').value.trim();
-    if(!fe){ $('fgMsg').textContent = 'Type your email first.'; return; }
-    if(!sbClient){ $('fgMsg').textContent = 'Sign-in is not available right now. Check your connection.'; return; }
-    $('fgMsg').textContent = 'Please wait…';
-    try{ await sbClient.auth.resetPasswordForEmail(fe, {redirectTo: 'https://uraib408.github.io/Kcal/'}); }catch(err){}
-    $('fgMsg').textContent = 'If an account exists for that email, a reset link is on its way. Check your inbox and spam folder.';
-  });
 }
 function initAccount(){
   initSug();
