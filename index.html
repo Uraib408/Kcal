@@ -2064,6 +2064,13 @@ function showNewLink(){
   el.hidden = false;
   el.innerHTML = 'New here? <button class="linkbtn" data-auth="up">Click here to create a new account</button>';
 }
+function wipeLocal(){
+  try{
+    localStorage.removeItem(KEY); localStorage.removeItem('kcal-profile');
+    localStorage.removeItem('kcal-dirty'); localStorage.removeItem('kcal-owner');
+  }catch(e){}
+  S = def(); dirty = false;
+}
 function adoptRemote(o){
   var d = def(), keep = S.profile; S = Object.assign(d, o); S.settings = Object.assign(def().settings, o.settings || {});
   if(!S.profile && keep) S.profile = keep;
@@ -2078,6 +2085,8 @@ async function cloudPush(){
   setAcct('Signed in as ' + (sbUser.email || 'your account') + '. Saved to your account at ' + nowT() + '.');
 }
 async function cloudSync(){
+  var owner = lsGet('kcal-owner', '');
+  if(owner && owner !== sbUser.id){ wipeLocal(); }
   var r = await sbClient.from('user_data').select('data').eq('user_id', sbUser.id).maybeSingle();
   if(r.error) throw r.error;
   var rem = r.data && r.data.data;
@@ -2086,6 +2095,7 @@ async function cloudSync(){
   if(remEmpty && localHasData){ await cloudPush(); }
   else if(rem && !dirty){ adoptRemote(rem); }
   else if(dirty){ await cloudPush(); }
+  lsSet('kcal-owner', sbUser.id);
   sbSynced = true;
 }
 var retryT = null;
@@ -2183,6 +2193,7 @@ async function initAuth(){
     var g = await sbClient.auth.getSession();
     if(recoveryMode){ $('loadov').hidden = true; $('auth').hidden = false; renderNewPass(); return; }
     if(g.data && g.data.session){ sbUser = g.data.session.user; await afterLogin(); return; }
+    if(!dirty && lsGet('kcal-owner', '')){ wipeLocal(); }
   }catch(e){ setAuthMsg('Could not reach the server. Check your connection and reload.'); }
   rg.ready = true; maybeHideLoad(); $('auth').hidden = false;
 }
@@ -2290,7 +2301,7 @@ function initAccount(){
     if(!confirm('Sign out? Your logs are saved to your account. This phone will then be cleared.')) return;
     signingOut = true;
     try{ if(sbClient) await sbClient.auth.signOut(); }catch(e){}
-    try{ localStorage.removeItem(KEY); }catch(e){}
+    wipeLocal();
     location.reload();
   });
 }
